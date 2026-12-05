@@ -64,17 +64,24 @@ function bumpFrom(c) {
 }
 
 function make(w, h, paint, repeat) {
+  const q = VT.quality || {};
+  if (q.low) {
+    w = Math.max(64, w >> 1);
+    h = Math.max(64, h >> 1);
+  }
   const c = document.createElement("canvas");
   c.width = w; c.height = h;
   paint(c.getContext("2d"), w, h);
   const tex = new THREE.CanvasTexture(c);
   tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
-  tex.anisotropy = 16;
+  tex.anisotropy = q.anisotropy || 8;
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.needsUpdate = true;
   if (repeat) tex.repeat.set(repeat[0], repeat[1]);
-  tex.userData.bump = bumpFrom(c);
-  if (repeat) tex.userData.bump.repeat.set(repeat[0], repeat[1]);
+  if (q.bump !== false) {
+    tex.userData.bump = bumpFrom(c);
+    if (repeat) tex.userData.bump.repeat.set(repeat[0], repeat[1]);
+  }
   return tex;
 }
 
@@ -242,7 +249,7 @@ VT.TEX.build = function () {
 };
 
 VT.TEX.paintRealm = function (mapW, mapD) {
-  const W = 1536, H = Math.round(1536 * mapD / mapW);
+  const W = (VT.quality && VT.quality.realm) || 1536, H = Math.round(W * mapD / mapW);
   const c = document.createElement("canvas");
   c.width = W; c.height = H;
   const ctx = c.getContext("2d");

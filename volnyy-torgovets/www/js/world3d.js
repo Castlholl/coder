@@ -2,7 +2,7 @@
 window.VT = window.VT || {};
 
 VT.World3D = {
-  init(renderer) {
+  init(renderer, opts) {
     this.renderer = renderer;
     this.scene = new THREE.Scene();
     this.scene.background = new THREE.Color("#8eb4c4");
@@ -19,56 +19,79 @@ VT.World3D = {
 
     this.sun = new THREE.DirectionalLight(0xffe6c0, 1.7);
     this.sun.position.set(-22, 34, 16);
-    this.sun.castShadow = true;
-    this.sun.shadow.mapSize.set(2048, 2048);
-    this.sun.shadow.camera.near = 2;
-    this.sun.shadow.camera.far = 90;
-    this.sun.shadow.camera.left = -20;
-    this.sun.shadow.camera.right = 20;
-    this.sun.shadow.camera.top = 20;
-    this.sun.shadow.camera.bottom = -20;
-    this.sun.shadow.bias = -0.0007;
-    this.sun.shadow.normalBias = 0.035;
+    const shadows = !!(VT.quality && VT.quality.shadows);
+    this.sun.castShadow = shadows;
+    if (shadows) {
+      this.sun.shadow.mapSize.set(2048, 2048);
+      this.sun.shadow.camera.near = 2;
+      this.sun.shadow.camera.far = 90;
+      this.sun.shadow.camera.left = -20;
+      this.sun.shadow.camera.right = 20;
+      this.sun.shadow.camera.top = 20;
+      this.sun.shadow.camera.bottom = -20;
+      this.sun.shadow.bias = -0.0007;
+      this.sun.shadow.normalBias = 0.035;
+    }
     this.scene.add(this.sun);
     this.scene.add(this.sun.target);
     this.hemi = new THREE.HemisphereLight(0xeaf4fb, 0x6e5a40, 0.95);
     this.scene.add(this.hemi);
-    this.amb = new THREE.AmbientLight(0x8a7a62, 0.28);
+    this.amb = new THREE.AmbientLight(0x8a7a62, shadows ? 0.28 : 0.48);
     this.scene.add(this.amb);
-    this.fill = new THREE.DirectionalLight(0xb8cce0, 0.32);
+    this.fill = new THREE.DirectionalLight(0xb8cce0, shadows ? 0.32 : 0.55);
     this.fill.position.set(20, 12, -16);
     this.scene.add(this.fill);
 
-    this.T = VT.TEX.build();
     this.root = new THREE.Group();
     this.scene.add(this.root);
     this.dyn = new THREE.Group();
     this.scene.add(this.dyn);
 
-    this.mats = this._mats();
-    this._terrain();
-    this._water();
-    this._nature();
-    this._cities();
-    if (this._roads) this._roads();
-    if (this._life) this._life();
-    this.wagonProto = this._makeWagon(true);
-    this.wagonProto.visible = false;
-    this.scene.add(this.wagonProto);
-
     this._clock = 0;
     this.roadWays = {};
+    if (!(opts && opts.defer)) {
+      this.buildStep("tex");
+      this.buildStep("terrain");
+      this.buildStep("water");
+      this.buildStep("nature");
+      this.buildStep("cities");
+      this.buildStep("roads");
+      this.buildStep("life");
+      this.buildStep("wagon");
+    }
     return this;
+  },
+
+  buildStep(name) {
+    if (name === "tex") {
+      this.T = VT.TEX.build();
+      this.mats = this._mats();
+      return;
+    }
+    if (name === "terrain") { this._terrain(); return; }
+    if (name === "water") { this._water(); return; }
+    if (name === "nature") { this._nature(); return; }
+    if (name === "cities") { this._cities(); return; }
+    if (name === "roads") { if (this._roads) this._roads(); return; }
+    if (name === "life") { if (this._life) this._life(); return; }
+    if (name === "wagon") {
+      this.wagonProto = this._makeWagon(true);
+      this.wagonProto.visible = false;
+      this.scene.add(this.wagonProto);
+    }
   },
 
   _mats() {
     const T = this.T;
     const std = (map, color, rough, metal, bumpScale) => {
-      const m = new THREE.MeshStandardMaterial({
-        map, color: color || 0xffffff, roughness: rough ?? 0.84, metalness: metal ?? 0.02,
-        bumpMap: map && map.userData && map.userData.bump, bumpScale: bumpScale == null ? 0.06 : bumpScale
-      });
-      return m;
+      const opts = {
+        map, color: color || 0xffffff, roughness: rough == null ? 0.84 : rough, metalness: metal == null ? 0.02 : metal
+      };
+      if (map && map.userData && map.userData.bump) {
+        opts.bumpMap = map.userData.bump;
+        opts.bumpScale = bumpScale == null ? 0.06 : bumpScale;
+      }
+      return new THREE.MeshStandardMaterial(opts);
     };
     return {
       wood: std(T.wood, 0xffffff, 0.72, 0.02, 0.08),
@@ -92,6 +115,7 @@ VT.World3D = {
   },
 
   _cast(obj) {
+    if (!(VT.quality && VT.quality.shadows)) return obj;
     obj.traverse((m) => {
       if (m.isMesh) { m.castShadow = true; m.receiveShadow = true; }
     });
@@ -138,7 +162,8 @@ VT.World3D = {
 
   _terrain() {
     const w = VT.MAP.w, d = VT.MAP.d;
-    const geo = new THREE.PlaneGeometry(w, d, 200, 142);
+    const q = VT.quality || {};
+    const geo = new THREE.PlaneGeometry(w, d, q.terrainW || 200, q.terrainD || 142);
     geo.rotateX(-Math.PI / 2);
     const pos = geo.attributes.position;
     const uv = geo.attributes.uv;
@@ -251,7 +276,7 @@ VT.World3D = {
       if (cur.id === toId) break;
       for (const n of adj[cur.id]) {
         const nd = cur.d + n.dist;
-        if (nd < (dist[n.to] ?? 1e9)) {
+        if (nd < (dist[n.to] == null ? 1e9 : dist[n.to])) {
           dist[n.to] = nd; prev[n.to] = cur.id; edgeKind[n.to] = n.kind;
           pq.push({ id: n.to, d: nd });
         }
@@ -424,7 +449,8 @@ VT.World3D = {
       [0.08, 1.62, 0.18, 0.46], [-0.12, 1.68, -0.16, 0.42]
     ];
     places.forEach((p) => {
-      const leaf = new THREE.Mesh(new THREE.IcosahedronGeometry(p[3] * s, 2), this.mats.leaf);
+      const det = (VT.quality && VT.quality.leafDetail != null) ? VT.quality.leafDetail : 2;
+      const leaf = new THREE.Mesh(new THREE.IcosahedronGeometry(p[3] * s, det), this.mats.leaf);
       leaf.position.set(p[0] * s, p[1] * s, p[2] * s);
       leaf.rotation.set(p[0] * 0.4, p[1], p[2] * 0.3);
       g.add(leaf);
@@ -447,7 +473,9 @@ VT.World3D = {
     const rng = mulberry32(2024);
     const oaks = new THREE.Group();
     const pines = new THREE.Group();
-    for (let i = 0; i < 160; i++) {
+    const oakN = Math.round(160 * ((VT.quality && VT.quality.oakScale) || 1));
+    const pineN = Math.round(70 * ((VT.quality && VT.quality.pineScale) || 1));
+    for (let i = 0; i < oakN; i++) {
       const x = 148 + rng() * 88, z = 38 + rng() * 88;
       if (this._nearCity(x, z, 11)) continue;
       const riverZ = 76 + Math.sin(x * 0.04) * 4;
@@ -457,7 +485,7 @@ VT.World3D = {
       t.rotation.y = rng() * 6;
       oaks.add(t);
     }
-    for (let i = 0; i < 70; i++) {
+    for (let i = 0; i < Math.round(70 * ((VT.quality && VT.quality.oakScale) || 1)); i++) {
       const x = 12 + rng() * 220, z = 6 + rng() * 38;
       if (this._nearCity(x, z, 10)) continue;
       const t = this._oak(0.55 + rng() * 0.5);
@@ -466,7 +494,8 @@ VT.World3D = {
     }
     for (const id of VT.CITY_IDS) {
       const c = VT.CITIES[id];
-      for (let i = 0; i < 8; i++) {
+      const ringN = Math.max(3, Math.round(8 * ((VT.quality && VT.quality.oakScale) || 1)));
+      for (let i = 0; i < ringN; i++) {
         const a = rng() * 6.28, r = 9 + rng() * 7;
         const x = c.x + Math.cos(a) * r, z = c.z + Math.sin(a) * r;
         if (this._nearCity(x, z, 8)) continue;
@@ -475,7 +504,7 @@ VT.World3D = {
         oaks.add(t);
       }
     }
-    for (let i = 0; i < 70; i++) {
+    for (let i = 0; i < pineN; i++) {
       const x = 160 + rng() * 75, z = 118 + rng() * 45;
       const t = this._pine(0.8 + rng() * 0.6);
       t.position.set(x, this.height(x, z), z);

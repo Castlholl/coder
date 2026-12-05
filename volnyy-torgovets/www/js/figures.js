@@ -533,13 +533,17 @@
       }
     };
 
-    cityFolk("khleb", 14, 3.4, 0, 4.6);
-    cityFolk("salt", 7, 3.2, 0, 1.5);
-    cityFolk("port", 10, 3.6, 0, -3.2);
-    cityFolk("forest", 8, 3.2, 0, 1.2);
-    cityFolk("mine", 5, 2.8, -1, -2);
-    cityFolk("forge", 8, 3.2, 0, -1);
-    cityFolk("vele", 16, 3.8, 0, -5.2);
+    const folkN = function (n) {
+      const s = (VT.quality && VT.quality.folkScale) || 1;
+      return Math.max(2, Math.round(n * s));
+    };
+    cityFolk("khleb", folkN(14), 3.4, 0, 4.6);
+    cityFolk("salt", folkN(7), 3.2, 0, 1.5);
+    cityFolk("port", folkN(10), 3.6, 0, -3.2);
+    cityFolk("forest", folkN(8), 3.2, 0, 1.2);
+    cityFolk("mine", folkN(5), 2.8, -1, -2);
+    cityFolk("forge", folkN(8), 3.2, 0, -1);
+    cityFolk("vele", folkN(16), 3.8, 0, -5.2);
 
     const kh = VT.CITIES.khleb;
     for (let i = 0; i < 5; i++) {

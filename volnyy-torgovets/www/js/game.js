@@ -358,7 +358,7 @@ window.VT = window.VT || {};
       if (cur.id === toId) break;
       for (const n of adj[cur.id]) {
         const nd = cur.d + n.dist * edgePenalty(n.kind, n.to, cur.id);
-        if (nd < (dist[n.to] ?? 1e9)) {
+        if (nd < (dist[n.to] == null ? 1e9 : dist[n.to])) {
           dist[n.to] = nd; prev[n.to] = cur.id; kindTo[n.to] = n.kind;
           pq.push({ id: n.to, d: nd });
         }
@@ -1485,30 +1485,89 @@ window.VT = window.VT || {};
     Game.renderer.render(W.scene, W.camera);
   }
 
+  function setLoadText(msg) {
+    const el = document.getElementById("load-sub");
+    if (el) el.textContent = msg;
+  }
+  function bootFail(err) {
+    console.error(err);
+    const load = document.getElementById("load");
+    if (!load) return;
+    const msg = err && err.message ? err.message : String(err);
+    load.style.display = "flex";
+    load.style.flexDirection = "column";
+    load.innerHTML = "<div>Не удалось открыть край</div><div class=\"load-sub\">" +
+      String(msg).replace(/[<>]/g, "") + "</div>";
+  }
+
   Game.bootEngine = function () {
-    const canvas = document.getElementById("c");
-    const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-    renderer.setSize(innerWidth, innerHeight);
-    renderer.outputColorSpace = THREE.SRGBColorSpace;
-    renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.18;
-    renderer.shadowMap.enabled = true;
-    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-    renderer.setClearColor(0x8eb4c4, 1);
-    Game.renderer = renderer;
-    Game.world = VT.World3D.init(renderer);
-    window.addEventListener("resize", () => Game.world.resize());
-    document.addEventListener("visibilitychange", () => {
-      if (document.hidden) Game.saveNow();
-    });
-    window.addEventListener("pagehide", () => Game.saveNow());
-    if (VT.UI && VT.UI.bind) {
-      VT.UI.bind();
-      VT.UI.hideLoad();
+    try {
+      if (Game.renderer || Game._booting) return;
+      if (typeof THREE === "undefined") throw new Error("движок Three.js не загрузился");
+      if (innerWidth < 8 || innerHeight < 8) {
+        setTimeout(Game.bootEngine, 50);
+        return;
+      }
+      Game._booting = true;
+      const q = VT.quality || {};
+      const canvas = document.getElementById("c");
+      const renderer = new THREE.WebGLRenderer({
+        canvas,
+        antialias: !!q.antialias,
+        powerPreference: q.low ? "default" : "high-performance",
+        failIfMajorPerformanceCaveat: false,
+        alpha: false
+      });
+      renderer.setPixelRatio(q.dpr || 1);
+      renderer.setSize(innerWidth, innerHeight);
+      renderer.outputColorSpace = THREE.SRGBColorSpace;
+      renderer.toneMapping = THREE.ACESFilmicToneMapping;
+      renderer.toneMappingExposure = 1.18;
+      renderer.shadowMap.enabled = !!q.shadows;
+      if (q.shadows) renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+      renderer.setClearColor(0x8eb4c4, 1);
+      Game.renderer = renderer;
+      Game.world = VT.World3D.init(renderer, { defer: true });
+      const steps = [
+        ["Готовим краски…", "tex"],
+        ["Стелим землю…", "terrain"],
+        ["Река…", "water"],
+        ["Лес…", "nature"],
+        ["Города…", "cities"],
+        ["Дороги…", "roads"],
+        ["Жители…", "life"],
+        ["Обоз…", "wagon"]
+      ];
+      let i = 0;
+      const next = function () {
+        try {
+          if (i >= steps.length) {
+            window.addEventListener("resize", () => Game.world.resize());
+            document.addEventListener("visibilitychange", () => {
+              if (document.hidden) Game.saveNow();
+            });
+            window.addEventListener("pagehide", () => Game.saveNow());
+            if (VT.UI && VT.UI.bind) {
+              VT.UI.bind();
+              VT.UI.hideLoad();
+            }
+            requestAnimationFrame(loop);
+            Game.running = true;
+            return;
+          }
+          setLoadText(steps[i][0]);
+          Game.world.buildStep(steps[i][1]);
+          i += 1;
+          setTimeout(next, 0);
+        } catch (e) {
+          bootFail(e);
+        }
+      };
+      setLoadText("Открываем край…");
+      setTimeout(next, 40);
+    } catch (e) {
+      bootFail(e);
     }
-    requestAnimationFrame(loop);
-    Game.running = true;
   };
 
   function syncEscorts(dt) {
@@ -1627,5 +1686,7 @@ window.VT = window.VT || {};
   };
 
   VT.Game = Game;
-  window.addEventListener("load", () => Game.bootEngine());
+  window.addEventListener("load", function () {
+    setTimeout(function () { Game.bootEngine(); }, 30);
+  });
 })();

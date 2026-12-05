@@ -31,14 +31,14 @@ cp -a "$ROOT/www/." "$ASSETS_WWW/"
 echo "Copied www -> $ASSETS_WWW"
 
 cd "$ANDROID_DIR"
-./gradlew :app:assembleDebug --no-daemon
+./gradlew :app:assembleRelease --no-daemon
 
-APK="$ANDROID_DIR/app/build/outputs/apk/debug/app-debug.apk"
+APK="$ANDROID_DIR/app/build/outputs/apk/release/app-release.apk"
 if [ ! -f "$APK" ]; then
-  APK="$(find "$ANDROID_DIR/app/build/outputs/apk/debug" -name '*.apk' | head -n 1)"
+  APK="$(find "$ANDROID_DIR/app/build/outputs/apk/release" -name '*.apk' | head -n 1)"
 fi
 if [ -z "$APK" ] || [ ! -f "$APK" ]; then
-  echo "assembleDebug did not produce an APK" >&2
+  echo "assembleRelease did not produce an APK" >&2
   exit 1
 fi
 

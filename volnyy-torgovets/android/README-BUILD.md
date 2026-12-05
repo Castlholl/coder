@@ -40,7 +40,7 @@ From the game root (`volnyy-torgovets/`):
 ./scripts/build-apk.sh
 ```
 
-That script exports `ANDROID_HOME` / `JAVA_HOME`, copies `www` into assets, runs `assembleDebug`, and copies the APK to:
+That script exports `ANDROID_HOME` / `JAVA_HOME`, copies `www` into assets, runs `assembleRelease`, and copies the APK to:
 
 - `/workspace/volnyy-torgovets/dist/volnyy-torgovets.apk`
 - `/opt/cursor/artifacts/volnyy-torgovets.apk`

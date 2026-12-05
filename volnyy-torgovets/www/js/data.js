@@ -259,3 +259,26 @@ VT.HOUSE = {
 };
 
 VT.MAP = { w:240, d:170 };
+
+/* Android WebView gets a lighter first paint so the APK actually opens. Desktop / screenshots stay full. */
+VT.quality = (function () {
+  const ua = navigator.userAgent || "";
+  const headless = /HeadlessChrome/i.test(ua);
+  const android = /Android/i.test(ua);
+  const low = android && !headless;
+  return {
+    low: low,
+    shadows: !low,
+    dpr: low ? 1 : Math.min(window.devicePixelRatio || 1, 2),
+    antialias: !low,
+    terrainW: low ? 96 : 200,
+    terrainD: low ? 68 : 142,
+    oakScale: low ? 0.42 : 1,
+    pineScale: low ? 0.5 : 1,
+    leafDetail: low ? 1 : 2,
+    folkScale: low ? 0.55 : 1,
+    bump: !low,
+    realm: low ? 768 : 1536,
+    anisotropy: low ? 4 : 16
+  };
+})();

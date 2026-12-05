@@ -2,7 +2,9 @@ package com.volnyytorgovets.game;
 
 import android.annotation.SuppressLint;
 import android.app.Activity;
+import android.content.res.AssetManager;
 import android.graphics.Color;
+import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.util.Log;
@@ -14,13 +16,21 @@ import android.webkit.ConsoleMessage;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceError;
 import android.webkit.WebResourceRequest;
+import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import android.widget.TextView;
+
+import java.io.ByteArrayInputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.util.Locale;
 
 public class MainActivity extends Activity {
     private static final String TAG = "VTWeb";
-    private static final String GAME_URL = "file:///android_asset/www/index.html";
+    private static final String HOST = "appassets.androidplatform.net";
+    private static final String GAME_URL = "https://appassets.androidplatform.net/assets/www/index.html";
     private static final String SAVE_JS =
             "window.VT && VT.Game && VT.Game.saveNow && VT.Game.saveNow()";
     private static final String BACK_JS =
@@ -37,8 +47,23 @@ public class MainActivity extends Activity {
         hideSystemUi();
         setContentView(R.layout.activity_main);
         web = findViewById(R.id.web);
-        configureWebView();
-        web.loadUrl(GAME_URL);
+        try {
+            configureWebView();
+            web.loadUrl(GAME_URL);
+        } catch (Throwable t) {
+            Log.e(TAG, "boot", t);
+            showFatal(t);
+        }
+    }
+
+    private void showFatal(Throwable t) {
+        TextView tv = new TextView(this);
+        tv.setText("Не удалось открыть край:\n" + t.getMessage());
+        tv.setTextColor(Color.parseColor("#E8D8BC"));
+        tv.setBackgroundColor(Color.parseColor("#1A1410"));
+        tv.setPadding(48, 48, 48, 48);
+        tv.setTextSize(16);
+        setContentView(tv);
     }
 
     @SuppressLint({"SetJavaScriptEnabled", "deprecation"})
@@ -46,21 +71,24 @@ public class MainActivity extends Activity {
     private void configureWebView() {
         web.setBackgroundColor(Color.parseColor("#1A1410"));
         web.setLayerType(View.LAYER_TYPE_HARDWARE, null);
+        web.setOverScrollMode(View.OVER_SCROLL_NEVER);
 
         WebSettings s = web.getSettings();
         s.setJavaScriptEnabled(true);
         s.setDomStorageEnabled(true);
         s.setDatabaseEnabled(true);
-        s.setAllowFileAccess(true);
+        s.setAllowFileAccess(false);
         s.setAllowContentAccess(true);
-        s.setAllowFileAccessFromFileURLs(true);
-        s.setAllowUniversalAccessFromFileURLs(true);
+        s.setAllowFileAccessFromFileURLs(false);
+        s.setAllowUniversalAccessFromFileURLs(false);
         s.setMediaPlaybackRequiresUserGesture(false);
         s.setLoadWithOverviewMode(true);
         s.setUseWideViewPort(true);
         s.setSupportZoom(false);
         s.setBuiltInZoomControls(false);
         s.setDisplayZoomControls(false);
+        s.setTextZoom(100);
+        s.setCacheMode(WebSettings.LOAD_DEFAULT);
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
             s.setMixedContentMode(WebSettings.MIXED_CONTENT_ALWAYS_ALLOW);
         }
@@ -74,13 +102,75 @@ public class MainActivity extends Activity {
             }
         });
 
+        final AssetManager assets = getAssets();
         web.setWebViewClient(new WebViewClient() {
+            @Override
+            public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
+                return serveAsset(assets, request.getUrl());
+            }
+
             @Override
             public void onReceivedError(WebView view, WebResourceRequest request, WebResourceError error) {
                 Log.e(TAG, "error " + error.getErrorCode() + " " + error.getDescription()
                         + " url=" + request.getUrl());
+                if (request.isForMainFrame()) {
+                    String html = "<html><body style='background:#1a140e;color:#e8d8bc;"
+                            + "font-family:serif;padding:32px'>Не удалось открыть край.<br><small>"
+                            + error.getDescription() + "</small></body></html>";
+                    view.loadDataWithBaseURL(GAME_URL, html, "text/html", "utf-8", null);
+                }
             }
         });
+    }
+
+    private WebResourceResponse serveAsset(AssetManager assets, Uri uri) {
+        if (uri == null) return emptyResponse();
+        String host = uri.getHost();
+        if (host != null && !HOST.equals(host)) return null;
+        String path = uri.getPath();
+        if (path == null) return emptyResponse();
+        if (!path.startsWith("/assets/")) return emptyResponse();
+        String asset = path.substring("/assets/".length());
+        if (asset.contains("..") || asset.startsWith("/")) return emptyResponse();
+        try {
+            InputStream in = assets.open(asset);
+            String mime = mimeFor(asset);
+            String encoding = isText(mime) ? "utf-8" : null;
+            return new WebResourceResponse(mime, encoding, in);
+        } catch (IOException e) {
+            Log.w(TAG, "asset miss " + asset);
+            return emptyResponse();
+        }
+    }
+
+    private static WebResourceResponse emptyResponse() {
+        return new WebResourceResponse("text/plain", "utf-8",
+                new ByteArrayInputStream(new byte[0]));
+    }
+
+    private static boolean isText(String mime) {
+        return mime.startsWith("text/") || mime.contains("javascript")
+                || mime.contains("json") || mime.contains("xml") || mime.contains("svg");
+    }
+
+    private static String mimeFor(String path) {
+        String p = path.toLowerCase(Locale.US);
+        if (p.endsWith(".html") || p.endsWith(".htm")) return "text/html";
+        if (p.endsWith(".js")) return "application/javascript";
+        if (p.endsWith(".css")) return "text/css";
+        if (p.endsWith(".png")) return "image/png";
+        if (p.endsWith(".jpg") || p.endsWith(".jpeg")) return "image/jpeg";
+        if (p.endsWith(".gif")) return "image/gif";
+        if (p.endsWith(".webp")) return "image/webp";
+        if (p.endsWith(".svg")) return "image/svg+xml";
+        if (p.endsWith(".woff2")) return "font/woff2";
+        if (p.endsWith(".woff")) return "font/woff";
+        if (p.endsWith(".ttf")) return "font/ttf";
+        if (p.endsWith(".json")) return "application/json";
+        if (p.endsWith(".wasm")) return "application/wasm";
+        if (p.endsWith(".mp3")) return "audio/mpeg";
+        if (p.endsWith(".ogg")) return "audio/ogg";
+        return "application/octet-stream";
     }
 
     private void hideSystemUi() {
