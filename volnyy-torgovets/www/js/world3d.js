@@ -17,14 +17,25 @@ VT.World3D = {
     this.camera.lookAt(0, 0.55, 0);
     this.camTarget = new THREE.Vector3();
 
-    this.sun = new THREE.DirectionalLight(0xffe8c8, 1.55);
-    this.sun.position.set(-28, 42, 18);
+    this.sun = new THREE.DirectionalLight(0xffe6c0, 1.7);
+    this.sun.position.set(-22, 34, 16);
+    this.sun.castShadow = true;
+    this.sun.shadow.mapSize.set(2048, 2048);
+    this.sun.shadow.camera.near = 2;
+    this.sun.shadow.camera.far = 90;
+    this.sun.shadow.camera.left = -20;
+    this.sun.shadow.camera.right = 20;
+    this.sun.shadow.camera.top = 20;
+    this.sun.shadow.camera.bottom = -20;
+    this.sun.shadow.bias = -0.0007;
+    this.sun.shadow.normalBias = 0.035;
     this.scene.add(this.sun);
-    this.hemi = new THREE.HemisphereLight(0xe8f2fa, 0x7a6848, 0.88);
+    this.scene.add(this.sun.target);
+    this.hemi = new THREE.HemisphereLight(0xeaf4fb, 0x6e5a40, 0.95);
     this.scene.add(this.hemi);
-    this.amb = new THREE.AmbientLight(0x8a7a62, 0.32);
+    this.amb = new THREE.AmbientLight(0x8a7a62, 0.28);
     this.scene.add(this.amb);
-    this.fill = new THREE.DirectionalLight(0xb8cce0, 0.28);
+    this.fill = new THREE.DirectionalLight(0xb8cce0, 0.32);
     this.fill.position.set(20, 12, -16);
     this.scene.add(this.fill);
 
@@ -52,28 +63,66 @@ VT.World3D = {
 
   _mats() {
     const T = this.T;
-    const std = (map, color, rough, metal) => new THREE.MeshStandardMaterial({
-      map, color: color || 0xffffff, roughness: rough ?? 0.84, metalness: metal ?? 0.02
-    });
-    return {
-      wood: std(T.wood, 0xffffff, 0.74),
-      plaster: std(T.plaster, 0xffffff, 0.9),
-      thatch: std(T.thatch, 0xffffff, 0.95),
-      tile: std(T.tile, 0xffffff, 0.62),
-      stone: std(T.stone, 0xffffff, 0.78),
-      canvas: std(T.canvas, 0xffffff, 0.86),
-      bark: std(T.bark, 0xffffff, 0.95),
-      leaf: std(T.leaf, 0xffffff, 0.88),
-      pine: std(T.pine, 0xffffff, 0.9),
-      sack: std(T.sack, 0xffffff, 0.9),
-      cobble: std(T.cobble, 0xffffff, 0.82),
-      mark: std(T.mark, 0xffffff, 0.55, 0.18),
-      leather: std(T.leather, 0xffffff, 0.8),
-      dirt: std(T.cobble, 0x9a7a50, 0.96),
-      rut: std(T.cobble, 0x5a4030, 0.98),
-      skin: new THREE.MeshStandardMaterial({ color: 0xe2c4a0, roughness: 0.62 }),
-      shadow: new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.22, depthWrite: false })
+    const std = (map, color, rough, metal, bumpScale) => {
+      const m = new THREE.MeshStandardMaterial({
+        map, color: color || 0xffffff, roughness: rough ?? 0.84, metalness: metal ?? 0.02,
+        bumpMap: map && map.userData && map.userData.bump, bumpScale: bumpScale == null ? 0.06 : bumpScale
+      });
+      return m;
     };
+    return {
+      wood: std(T.wood, 0xffffff, 0.72, 0.02, 0.08),
+      plaster: std(T.plaster, 0xffffff, 0.88, 0.0, 0.05),
+      thatch: std(T.thatch, 0xffffff, 0.95, 0.0, 0.1),
+      tile: std(T.tile, 0xffffff, 0.55, 0.04, 0.07),
+      stone: std(T.stone, 0xffffff, 0.76, 0.03, 0.09),
+      canvas: std(T.canvas, 0xffffff, 0.86, 0.0, 0.04),
+      bark: std(T.bark, 0xffffff, 0.95, 0.0, 0.12),
+      leaf: std(T.leaf, 0xffffff, 0.78, 0.0, 0.08),
+      pine: std(T.pine, 0xffffff, 0.82, 0.0, 0.08),
+      sack: std(T.sack, 0xffffff, 0.9, 0.0, 0.06),
+      cobble: std(T.cobble, 0xffffff, 0.82, 0.02, 0.08),
+      mark: std(T.mark, 0xffffff, 0.55, 0.18, 0.02),
+      leather: std(T.leather, 0xffffff, 0.78, 0.02, 0.07),
+      dirt: std(T.cobble, 0x9a7a50, 0.96, 0.0, 0.05),
+      rut: std(T.cobble, 0x5a4030, 0.98, 0.0, 0.04),
+      skin: new THREE.MeshStandardMaterial({ color: 0xe8c4a4, roughness: 0.55, metalness: 0.02 }),
+      shadow: new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.16, depthWrite: false })
+    };
+  },
+
+  _cast(obj) {
+    obj.traverse((m) => {
+      if (m.isMesh) { m.castShadow = true; m.receiveShadow = true; }
+    });
+    return obj;
+  },
+
+  _roundedBox(w, h, d, r, mat) {
+    r = Math.min(r || 0.08, w * 0.22, d * 0.22);
+    const hw = w / 2, hd = d / 2;
+    const s = new THREE.Shape();
+    s.moveTo(-hw + r, -hd);
+    s.lineTo(hw - r, -hd);
+    s.quadraticCurveTo(hw, -hd, hw, -hd + r);
+    s.lineTo(hw, hd - r);
+    s.quadraticCurveTo(hw, hd, hw - r, hd);
+    s.lineTo(-hw + r, hd);
+    s.quadraticCurveTo(-hw, hd, -hw, hd - r);
+    s.lineTo(-hw, -hd + r);
+    s.quadraticCurveTo(-hw, -hd, -hw + r, -hd);
+    const geo = new THREE.ExtrudeGeometry(s, {
+      depth: h,
+      bevelEnabled: true,
+      bevelThickness: 0.035,
+      bevelSize: 0.03,
+      bevelSegments: 3
+    });
+    geo.rotateX(-Math.PI / 2);
+    const m = new THREE.Mesh(geo, mat);
+    m.castShadow = true;
+    m.receiveShadow = true;
+    return m;
   },
 
   height(x, z) {
@@ -89,7 +138,7 @@ VT.World3D = {
 
   _terrain() {
     const w = VT.MAP.w, d = VT.MAP.d;
-    const geo = new THREE.PlaneGeometry(w, d, 160, 112);
+    const geo = new THREE.PlaneGeometry(w, d, 200, 142);
     geo.rotateX(-Math.PI / 2);
     const pos = geo.attributes.position;
     const uv = geo.attributes.uv;
@@ -105,6 +154,7 @@ VT.World3D = {
     });
     const mesh = new THREE.Mesh(geo, mat);
     mesh.position.set(w / 2, 0, d / 2);
+    mesh.receiveShadow = true;
     this.root.add(mesh);
     this.ground = mesh;
   },
@@ -147,7 +197,7 @@ VT.World3D = {
 
   _water() {
     this.waterMat = this._waterMat();
-    const segs = 90, hw = 3.35;
+    const segs = 140, hw = 3.35;
     const pos = [], uv = [], idx = [];
     for (let i = 0; i <= segs; i++) {
       const x = -6 + (VT.MAP.w + 12) * (i / segs);
@@ -173,7 +223,7 @@ VT.World3D = {
     this.riverMesh = river;
 
     for (const p of [[18, 70, 6.4], [30, 80, 4.8], [14, 82, 3.6]]) {
-      const g = new THREE.CircleGeometry(p[2], 28);
+      const g = new THREE.CircleGeometry(p[2], 48);
       g.rotateX(-Math.PI / 2);
       const m = new THREE.Mesh(g, this.waterMat);
       m.position.set(p[0], 0.07, p[1]);
@@ -240,7 +290,9 @@ VT.World3D = {
     sh.lineTo(w / 2 + 0.12, 0);
     sh.lineTo(0, rh);
     sh.closePath();
-    const geo = new THREE.ExtrudeGeometry(sh, { depth: d + 0.2, bevelEnabled: false });
+    const geo = new THREE.ExtrudeGeometry(sh, {
+      depth: d + 0.2, bevelEnabled: true, bevelThickness: 0.045, bevelSize: 0.04, bevelSegments: 3
+    });
     geo.translate(0, 0, -(d + 0.2) / 2);
     const m = new THREE.Mesh(geo, mat);
     m.userData.hideable = true;
@@ -253,10 +305,10 @@ VT.World3D = {
     const y = this.height(x, z);
     const wallMat = (opt.stone ? this.mats.stone : this.mats.plaster).clone();
     if (opt.color) wallMat.color = new THREE.Color(opt.color);
-    const found = this._box(w + 0.16, 0.2, d + 0.16, this.mats.stone);
+    const found = this._roundedBox(w + 0.2, 0.2, d + 0.2, 0.06, this.mats.stone);
     g.add(found);
-    const body = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), wallMat);
-    body.position.y = 0.2 + h / 2;
+    const body = this._roundedBox(w, h, d, 0.07, wallMat);
+    body.position.y = 0.2;
     g.add(body);
     const timber = this.mats.wood;
     const beam = (bw, bh, bd, px, py, pz) => {
@@ -270,8 +322,9 @@ VT.World3D = {
     if (!opt.plain) {
       beam(0.07, h * 0.9, 0.07, 0, 0.2 + h / 2, d / 2 + 0.01);
     }
+    const glass = new THREE.MeshStandardMaterial({ color: 0x8eb8c8, roughness: 0.18, metalness: 0.35, transparent: true, opacity: 0.55 });
     const win = (px, pz) => {
-      const dark = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.38, 0.04), new THREE.MeshStandardMaterial({ color: 0x1a2430, roughness: 0.4, metalness: 0.1 }));
+      const dark = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.38, 0.04), glass);
       dark.position.set(px, 0.2 + h * 0.55, pz);
       g.add(dark);
       const fr = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.44, 0.03), timber);
@@ -297,6 +350,7 @@ VT.World3D = {
     sh.rotation.x = -Math.PI / 2; sh.position.y = 0.02; g.add(sh);
     g.position.set(x, y, z);
     g.rotation.y = opt.rot || 0;
+    this._cast(g);
     this.root.add(g);
     return g;
   },
@@ -311,7 +365,7 @@ VT.World3D = {
       leg.position.set(s, 0.36, 0.3); g.add(leg);
       const leg2 = leg.clone(); leg2.position.z = -0.3; g.add(leg2);
     }
-    const poleL = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 1.4, 5), this.mats.wood);
+    const poleL = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 1.4, 10), this.mats.wood);
     poleL.position.set(-0.6, 1.3, 0); g.add(poleL);
     const poleR = poleL.clone(); poleR.position.x = 0.6; g.add(poleR);
     const cloth = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.06, 1.0), this.mats.canvas);
@@ -322,12 +376,13 @@ VT.World3D = {
       [this.mats.sack, 0.16, 0.45, 0.78, 0.18]
     ];
     goods.forEach((q, i) => {
-      const m = new THREE.Mesh(new THREE.SphereGeometry(q[1], 7, 5), q[0]);
+      const m = new THREE.Mesh(new THREE.SphereGeometry(q[1], 14, 10), q[0]);
       m.position.set(q[2], q[3], q[4]);
       m.scale.y = 0.72 + i * 0.05;
       g.add(m);
     });
     g.position.set(x, y, z); g.rotation.y = rot || 0;
+    this._cast(g);
     this.root.add(g);
     return g;
   },
@@ -335,11 +390,11 @@ VT.World3D = {
   _windmill(x, z) {
     const g = new THREE.Group();
     const y = this.height(x, z);
-    const tower = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.82, 3.6, 10), this.mats.plaster);
+    const tower = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.82, 3.6, 24), this.mats.plaster);
     tower.position.y = 1.8; g.add(tower);
-    const band = new THREE.Mesh(new THREE.TorusGeometry(0.72, 0.06, 6, 12), this.mats.wood);
+    const band = new THREE.Mesh(new THREE.TorusGeometry(0.72, 0.06, 8, 20), this.mats.wood);
     band.rotation.x = Math.PI / 2; band.position.y = 2.4; g.add(band);
-    const cap = new THREE.Mesh(new THREE.ConeGeometry(0.92, 1.05, 10), this.mats.thatch);
+    const cap = new THREE.Mesh(new THREE.ConeGeometry(0.92, 1.05, 20), this.mats.thatch);
     cap.position.y = 4.05; g.add(cap);
     const hub = new THREE.Group(); hub.position.set(0.72, 2.85, 0);
     for (let i = 0; i < 4; i++) {
@@ -354,6 +409,7 @@ VT.World3D = {
     const sh = new THREE.Mesh(new THREE.CircleGeometry(1.1, 12), this.mats.shadow);
     sh.rotation.x = -Math.PI / 2; sh.position.y = 0.03; g.add(sh);
     g.position.set(x, y, z);
+    this._cast(g);
     this.root.add(g);
     this.mills = this.mills || []; this.mills.push(g);
     return g;
@@ -361,27 +417,30 @@ VT.World3D = {
 
   _oak(s) {
     const g = new THREE.Group();
-    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.11 * s, 0.18 * s, 1.35 * s, 6), this.mats.bark);
-    trunk.position.y = 0.67 * s; g.add(trunk);
-    const cols = [this.mats.leaf, this.mats.leaf];
-    for (let i = 0; i < 3; i++) {
-      const leaf = new THREE.Mesh(new THREE.IcosahedronGeometry((0.55 + i * 0.12) * s, 1), cols[0]);
-      leaf.position.set((i - 1) * 0.22 * s, (1.35 + i * 0.12) * s, (i % 2 ? 0.15 : -0.1) * s);
-      leaf.rotation.set(0.2 * i, 0.4 * i, 0);
+    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.1 * s, 0.17 * s, 1.4 * s, 12), this.mats.bark);
+    trunk.position.y = 0.7 * s; g.add(trunk);
+    const places = [
+      [0, 1.45, 0, 0.72], [-0.28, 1.28, 0.12, 0.52], [0.26, 1.32, -0.14, 0.5],
+      [0.08, 1.62, 0.18, 0.46], [-0.12, 1.68, -0.16, 0.42]
+    ];
+    places.forEach((p) => {
+      const leaf = new THREE.Mesh(new THREE.IcosahedronGeometry(p[3] * s, 2), this.mats.leaf);
+      leaf.position.set(p[0] * s, p[1] * s, p[2] * s);
+      leaf.rotation.set(p[0] * 0.4, p[1], p[2] * 0.3);
       g.add(leaf);
-    }
-    return g;
+    });
+    return this._cast(g);
   },
 
   _pine(s) {
     const g = new THREE.Group();
-    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.08 * s, 0.12 * s, 1.6 * s, 5), this.mats.bark);
-    trunk.position.y = 0.8 * s; g.add(trunk);
-    for (let i = 0; i < 3; i++) {
-      const cone = new THREE.Mesh(new THREE.ConeGeometry((0.7 - i * 0.14) * s, 0.85 * s, 7), this.mats.pine);
-      cone.position.y = (1.1 + i * 0.55) * s; g.add(cone);
+    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.07 * s, 0.12 * s, 1.7 * s, 10), this.mats.bark);
+    trunk.position.y = 0.85 * s; g.add(trunk);
+    for (let i = 0; i < 4; i++) {
+      const cone = new THREE.Mesh(new THREE.ConeGeometry((0.72 - i * 0.12) * s, 0.78 * s, 14), this.mats.pine);
+      cone.position.y = (1.05 + i * 0.48) * s; g.add(cone);
     }
-    return g;
+    return this._cast(g);
   },
 
   _nature() {
@@ -469,7 +528,7 @@ VT.World3D = {
     const hayMat = new THREE.MeshStandardMaterial({ color: 0xd8bc68, roughness: 0.95 });
     for (let i = 0; i < 4; i++) {
       const x = c.x - 14 + i * 2.5, z = c.z + 10.5;
-      const m = new THREE.Mesh(new THREE.SphereGeometry(0.85, 9, 6), hayMat);
+      const m = new THREE.Mesh(new THREE.SphereGeometry(0.85, 18, 14), hayMat);
       m.scale.set(1.15, 0.62, 1.05);
       m.position.set(x, this.height(x, z) + 0.48, z);
       this.root.add(m);
@@ -671,7 +730,7 @@ VT.World3D = {
     const tarpMat = this.mats.canvas.clone();
     if (player) tarpMat.color = new THREE.Color("#d8c49a");
     else tarpMat.color = new THREE.Color("#c4b088");
-    const tarp = new THREE.Mesh(new THREE.SphereGeometry(0.68, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.52), tarpMat);
+    const tarp = new THREE.Mesh(new THREE.SphereGeometry(0.68, 24, 16, 0, Math.PI * 2, 0, Math.PI * 0.52), tarpMat);
     tarp.scale.set(0.82, 0.72, 1.22);
     tarp.position.set(0, 1.02, -0.08);
     g.add(tarp);
@@ -715,20 +774,21 @@ VT.World3D = {
     }
     g.add(driver);
     g.userData.driver = driver;
-    const sh = new THREE.Mesh(new THREE.CircleGeometry(1.05, 12), this.mats.shadow);
+    const sh = new THREE.Mesh(new THREE.CircleGeometry(1.05, 16), this.mats.shadow);
     sh.rotation.x = -Math.PI / 2; sh.position.y = 0.025; g.add(sh);
+    this._cast(g);
     return g;
   },
 
   _wheel() {
     const g = new THREE.Group();
-    const rim = new THREE.Mesh(new THREE.TorusGeometry(0.36, 0.045, 6, 16), this.mats.wood);
+    const rim = new THREE.Mesh(new THREE.TorusGeometry(0.36, 0.045, 10, 24), this.mats.wood);
     rim.rotation.y = Math.PI / 2; g.add(rim);
-    const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 0.12, 8), this.mats.wood);
+    const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 0.12, 12), this.mats.wood);
     hub.rotation.z = Math.PI / 2; g.add(hub);
-    for (let i = 0; i < 8; i++) {
-      const sp = new THREE.Mesh(new THREE.BoxGeometry(0.035, 0.64, 0.035), this.mats.wood);
-      sp.rotation.x = i * Math.PI / 8;
+    for (let i = 0; i < 12; i++) {
+      const sp = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.016, 0.64, 6), this.mats.wood);
+      sp.rotation.x = i * Math.PI / 12;
       g.add(sp);
     }
     return g;
@@ -736,34 +796,44 @@ VT.World3D = {
 
   _horse(col) {
     const g = new THREE.Group();
-    const mat = new THREE.MeshStandardMaterial({ color: col || 0xa06a3c, roughness: 0.7 });
-    const dark = new THREE.MeshStandardMaterial({ color: 0x2c1c10, roughness: 0.9 });
-    const body = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.3, 0.7), mat);
+    const mat = new THREE.MeshStandardMaterial({
+      color: col || 0xb07a44, roughness: 0.62, metalness: 0.04,
+      bumpMap: this.T.leather && this.T.leather.userData && this.T.leather.userData.bump,
+      bumpScale: 0.04
+    });
+    const dark = new THREE.MeshStandardMaterial({ color: 0x2c1c10, roughness: 0.88 });
+    const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.17, 0.42, 6, 14), mat);
+    body.rotation.x = Math.PI / 2;
     body.position.y = 0.58; g.add(body);
-    const chest = new THREE.Mesh(new THREE.SphereGeometry(0.16, 7, 5), mat);
-    chest.position.set(0, 0.58, 0.28); chest.scale.set(0.9, 0.85, 0.7); g.add(chest);
-    const neck = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.28, 0.16), mat);
-    neck.position.set(0, 0.78, 0.34); neck.rotation.x = 0.5; g.add(neck);
-    const head = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.12, 0.26), mat);
-    head.position.set(0, 0.94, 0.5); g.add(head);
-    const snout = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.08, 0.1), mat);
-    snout.position.set(0, 0.88, 0.62); g.add(snout);
-    for (const sx of [-0.05, 0.05]) {
-      const ear = new THREE.Mesh(new THREE.ConeGeometry(0.03, 0.1, 4), mat);
-      ear.position.set(sx, 1.04, 0.42); g.add(ear);
+    const chest = new THREE.Mesh(new THREE.SphereGeometry(0.2, 14, 12), mat);
+    chest.position.set(0, 0.56, 0.3); chest.scale.set(0.95, 0.9, 0.85); g.add(chest);
+    const rump = new THREE.Mesh(new THREE.SphereGeometry(0.2, 14, 12), mat);
+    rump.position.set(0, 0.58, -0.32); rump.scale.set(1.05, 0.95, 0.9); g.add(rump);
+    const neck = new THREE.Mesh(new THREE.CapsuleGeometry(0.09, 0.22, 4, 12), mat);
+    neck.position.set(0, 0.82, 0.36); neck.rotation.x = 0.55; g.add(neck);
+    const head = new THREE.Mesh(new THREE.CapsuleGeometry(0.075, 0.16, 4, 12), mat);
+    head.position.set(0, 0.98, 0.54); head.rotation.x = 1.15; g.add(head);
+    const snout = new THREE.Mesh(new THREE.SphereGeometry(0.07, 10, 8), mat);
+    snout.scale.set(0.85, 0.7, 1.15); snout.position.set(0, 0.92, 0.66); g.add(snout);
+    for (const sx of [-0.045, 0.045]) {
+      const ear = new THREE.Mesh(new THREE.SphereGeometry(0.035, 8, 6), mat);
+      ear.scale.set(0.7, 1.6, 0.55);
+      ear.position.set(sx, 1.08, 0.46); g.add(ear);
     }
-    const mane = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.22, 0.2), dark);
-    mane.position.set(0, 0.86, 0.28); mane.rotation.x = 0.45; g.add(mane);
-    for (const p of [[-0.09, 0.28, -0.24], [0.09, 0.28, -0.24], [-0.09, 0.28, 0.24], [0.09, 0.28, 0.24]]) {
-      const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.035, 0.52, 5), mat);
+    const mane = new THREE.Mesh(new THREE.CapsuleGeometry(0.03, 0.22, 3, 8), dark);
+    mane.position.set(0, 0.9, 0.3); mane.rotation.x = 0.5; g.add(mane);
+    for (const p of [[-0.09, 0.28, -0.22], [0.09, 0.28, -0.22], [-0.09, 0.28, 0.22], [0.09, 0.28, 0.22]]) {
+      const leg = new THREE.Mesh(new THREE.CapsuleGeometry(0.04, 0.36, 3, 8), mat);
       leg.position.set(p[0], p[1], p[2]); g.add(leg);
-      const hoof = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.05, 0.08), dark);
-      hoof.position.set(p[0], 0.03, p[2]); g.add(hoof);
+      const hoof = new THREE.Mesh(new THREE.SphereGeometry(0.045, 8, 6), dark);
+      hoof.scale.set(1, 0.6, 1.15);
+      hoof.position.set(p[0], 0.04, p[2]); g.add(hoof);
     }
-    const tail = new THREE.Mesh(new THREE.ConeGeometry(0.05, 0.38, 5), dark);
-    tail.position.set(0, 0.5, -0.48); tail.rotation.x = 2.35; g.add(tail);
-    const sh = new THREE.Mesh(new THREE.CircleGeometry(0.38, 8), this.mats.shadow);
+    const tail = new THREE.Mesh(new THREE.CapsuleGeometry(0.03, 0.28, 3, 8), dark);
+    tail.position.set(0, 0.52, -0.5); tail.rotation.x = 0.9; g.add(tail);
+    const sh = new THREE.Mesh(new THREE.CircleGeometry(0.42, 12), this.mats.shadow);
     sh.rotation.x = -Math.PI / 2; sh.position.y = 0.02; g.add(sh);
+    this._cast(g);
     return g;
   },
 
@@ -801,7 +871,7 @@ VT.World3D = {
           mesh = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.16, 0.28), new THREE.MeshStandardMaterial({ color: def.color, roughness: 0.45, metalness: 0.4 }));
           mesh.position.set(-0.32 + (k % 3) * 0.32, 0.22, -0.25 + Math.floor(k / 3) * 0.42);
         } else {
-          mesh = new THREE.Mesh(new THREE.SphereGeometry(0.2, 8, 6), this.mats.sack.clone());
+          mesh = new THREE.Mesh(new THREE.SphereGeometry(0.2, 14, 10), this.mats.sack.clone());
           mesh.material.color = new THREE.Color(def.color);
           mesh.position.set(-0.32 + (k % 3) * 0.32, 0.22 + (k % 2) * 0.08, -0.3 + Math.floor(k / 3) * 0.42);
         }
@@ -827,9 +897,12 @@ VT.World3D = {
   updateTime(S) {
     const sun = VT.Sim.sun(S);
     const e = sun.elev;
-    this.sun.intensity = 0.45 + e * 1.05;
-    this.sun.color.setHSL(0.09, 0.32 + (1 - e) * 0.22, 0.82);
-    this.sun.position.set(-26 * Math.cos(sun.az), 10 + 42 * e, 16 * Math.sin(sun.az));
+    this.sun.intensity = 0.5 + e * 1.15;
+    this.sun.color.setHSL(0.09, 0.32 + (1 - e) * 0.22, 0.84);
+    const t = this.camTarget || new THREE.Vector3();
+    this.sun.position.set(t.x - 18 * Math.cos(sun.az), 12 + 28 * e, t.z + 14 * Math.sin(sun.az));
+    this.sun.target.position.set(t.x, 0, t.z);
+    this.sun.target.updateMatrixWorld();
     this.hemi.intensity = 0.35 + e * 0.4;
     const skyCol = new THREE.Color().setHSL(0.55, sun.night ? 0.22 : 0.32, sun.night ? 0.07 : 0.62 - S.weather.rain * 0.18);
     if (!sun.night) skyCol.offsetHSL(0.02, 0, 0.06 * e);

@@ -31,7 +31,8 @@
 
   W._col = function (hex, map, rough) {
     return new THREE.MeshStandardMaterial({
-      color: hex, map: map || null, roughness: rough == null ? 0.82 : rough, metalness: 0.03
+      color: hex, map: map || null, roughness: rough == null ? 0.82 : rough, metalness: 0.03,
+      bumpMap: map && map.userData && map.userData.bump, bumpScale: map ? 0.045 : 0
     });
   };
 
@@ -45,84 +46,103 @@
     const skinC = opt.skin || SKINS[(rng() * SKINS.length) | 0];
     const hairC = def.hair || HAIR[(rng() * HAIR.length) | 0];
     const clothC = opt.cloth || def.cloth;
-    const skin = this._col(skinC, null, 0.62);
-    const cloth = this._col(clothC, this.T.canvas, 0.86);
-    const leather = this._col(0x4a3020, this.T.leather, 0.78);
-    const hairM = this._col(hairC, null, 0.95);
+    const skin = this._col(skinC, null, 0.52);
+    const cloth = this._col(clothC, this.T.canvas, 0.82);
+    const leather = this._col(0x5a3a24, this.T.leather, 0.74);
+    const hairM = this._col(hairC, null, 0.92);
 
     const hips = new THREE.Group();
-    hips.position.y = 0.46;
+    hips.position.y = 0.48;
     g.add(hips);
 
     const mkLeg = (x) => {
       const leg = new THREE.Group();
       leg.position.set(x, 0, 0);
-      const thigh = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.05, 0.38, 6), def.skirt ? cloth : cloth);
-      thigh.position.y = -0.19;
+      const thigh = new THREE.Mesh(new THREE.CapsuleGeometry(0.055, 0.28, 4, 10), cloth);
+      thigh.position.y = -0.18;
       leg.add(thigh);
-      const boot = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.07, 0.14), leather);
-      boot.position.set(0, -0.40, 0.02);
+      const boot = new THREE.Mesh(new THREE.SphereGeometry(0.055, 10, 8), leather);
+      boot.scale.set(1, 0.55, 1.25);
+      boot.position.set(0, -0.4, 0.02);
       leg.add(boot);
       hips.add(leg);
       return leg;
     };
-    const legL = mkLeg(-0.075);
-    const legR = mkLeg(0.075);
-    g.userData.legL = legL;
-    g.userData.legR = legR;
+    g.userData.legL = mkLeg(-0.08);
+    g.userData.legR = mkLeg(0.08);
 
     if (def.skirt) {
-      const skirt = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.28, 0.46, 8), cloth);
+      const skirt = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.3, 0.5, 16), cloth);
       skirt.position.y = 0.38;
       g.add(skirt);
     }
 
-    const torso = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.44, 0.2), cloth);
-    torso.position.y = 0.74;
+    const hipsBall = new THREE.Mesh(new THREE.SphereGeometry(0.14, 12, 10), cloth);
+    hipsBall.scale.set(1.15, 0.7, 0.85);
+    hipsBall.position.y = 0.5;
+    g.add(hipsBall);
+
+    const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.145, 0.26, 6, 14), cloth);
+    torso.position.y = 0.76;
     g.add(torso);
     g.userData.torso = torso;
 
+    const shoulders = new THREE.Mesh(new THREE.SphereGeometry(0.15, 12, 10), cloth);
+    shoulders.scale.set(1.55, 0.52, 0.78);
+    shoulders.position.y = 0.96;
+    g.add(shoulders);
+
     if (def.belt) {
-      const belt = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.05, 0.22), leather);
+      const belt = new THREE.Mesh(new THREE.TorusGeometry(0.16, 0.025, 8, 16), leather);
+      belt.rotation.x = Math.PI / 2;
       belt.position.y = 0.56;
       g.add(belt);
     }
     if (def.satchel) {
-      const bag = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.16, 0.08), leather);
-      bag.position.set(0.2, 0.62, 0.02);
+      const bag = new THREE.Mesh(new THREE.SphereGeometry(0.09, 10, 8), leather);
+      bag.scale.set(0.85, 1.1, 0.55);
+      bag.position.set(0.18, 0.64, 0.04);
       g.add(bag);
     }
     if (def.cloak) {
-      const cl = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.55, 0.06), this._col(def.cloak, this.T.canvas, 0.9));
-      cl.position.set(0, 0.72, -0.14);
+      const cl = new THREE.Mesh(new THREE.SphereGeometry(0.16, 12, 10, 0, Math.PI * 2, Math.PI * 0.35, Math.PI * 0.4), this._col(def.cloak, this.T.canvas, 0.88));
+      cl.position.set(0, 0.78, -0.1);
+      cl.scale.set(1.15, 1.3, 0.7);
       g.add(cl);
     }
 
     const mkArm = (x, rot) => {
       const arm = new THREE.Group();
-      arm.position.set(x, 0.92, 0);
-      const u = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.038, 0.38, 5), cloth);
+      arm.position.set(x, 0.94, 0);
+      const u = new THREE.Mesh(new THREE.CapsuleGeometry(0.042, 0.26, 4, 10), cloth);
       u.position.y = -0.16;
       arm.add(u);
-      const hand = new THREE.Mesh(new THREE.SphereGeometry(0.045, 5, 4), skin);
-      hand.position.y = -0.36;
+      const hand = new THREE.Mesh(new THREE.SphereGeometry(0.045, 10, 8), skin);
+      hand.position.y = -0.34;
       arm.add(hand);
       arm.rotation.z = rot;
       g.add(arm);
       return arm;
     };
-    g.userData.armL = mkArm(-0.2, 0.12);
-    g.userData.armR = mkArm(0.2, -0.12);
+    g.userData.armL = mkArm(-0.2, 0.14);
+    g.userData.armR = mkArm(0.2, -0.14);
 
-    const head = new THREE.Mesh(new THREE.SphereGeometry(0.125, 9, 8), skin);
-    head.position.y = 1.12;
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.128, 16, 14), skin);
+    head.position.y = 1.14;
     g.add(head);
-    const nose = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.04, 0.06), skin);
-    nose.position.set(0, 1.1, 0.12);
+    const nose = new THREE.Mesh(new THREE.SphereGeometry(0.028, 8, 6), skin);
+    nose.scale.set(0.7, 0.7, 1.15);
+    nose.position.set(0, 1.12, 0.12);
     g.add(nose);
-    const hair = new THREE.Mesh(new THREE.SphereGeometry(0.13, 8, 6), hairM);
-    hair.position.y = 1.16;
-    hair.scale.set(1.02, 0.7, 1.05);
+    const eyeM = this._col(0x2a2218, null, 0.45);
+    for (const sx of [-0.04, 0.04]) {
+      const eye = new THREE.Mesh(new THREE.SphereGeometry(0.016, 8, 6), eyeM);
+      eye.position.set(sx, 1.16, 0.11);
+      g.add(eye);
+    }
+    const hair = new THREE.Mesh(new THREE.SphereGeometry(0.132, 14, 10), hairM);
+    hair.position.y = 1.2;
+    hair.scale.set(1.05, 0.72, 1.08);
     g.add(hair);
 
     this._hat(g, def.hat, leather, cloth, hairM);
@@ -130,7 +150,7 @@
     if (def.weapon) this._weapon(g, def.weapon);
     if (def.kite) this._kite(g);
     if (def.rope) {
-      const rope = new THREE.Mesh(new THREE.TorusGeometry(0.08, 0.015, 4, 8), this._col(0x8a7048, null, 0.9));
+      const rope = new THREE.Mesh(new THREE.TorusGeometry(0.07, 0.012, 6, 12), this._col(0x8a7048, null, 0.9));
       rope.position.set(0, 0.58, 0.12);
       rope.rotation.x = 1.2;
       g.add(rope);
@@ -139,16 +159,15 @@
       torso.rotation.x = 0.28;
       head.position.z = 0.06;
     }
-    if (def.dirty) {
-      cloth.color.offsetHSL(0, -0.05, -0.08);
-    }
+    if (def.dirty) cloth.color.offsetHSL(0, -0.05, -0.08);
     if (def.accent) {
-      const sash = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.42, 0.22), this._col(def.accent, this.T.canvas, 0.7));
-      sash.position.y = 0.74;
+      const sash = new THREE.Mesh(new THREE.TorusGeometry(0.15, 0.03, 6, 14), this._col(def.accent, this.T.canvas, 0.65));
+      sash.rotation.z = 0.6;
+      sash.position.y = 0.78;
       g.add(sash);
     }
 
-    const sh = new THREE.Mesh(new THREE.CircleGeometry(0.28, 10), this.mats.shadow);
+    const sh = new THREE.Mesh(new THREE.CircleGeometry(0.28, 12), this.mats.shadow);
     sh.rotation.x = -Math.PI / 2;
     sh.position.y = 0.02;
     g.add(sh);
@@ -156,44 +175,47 @@
     if (def.scale) g.scale.setScalar(def.scale);
     else g.scale.setScalar(1.12);
     g.userData.walk = 0;
+    if (this._cast) this._cast(g);
     return g;
   };
 
   W._hat = function (g, type, leather, cloth, hairM) {
     if (!type || type === "none") return;
     if (type === "brim") {
-      const crown = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.14, 0.14, 8), leather);
-      crown.position.y = 1.26;
+      const crown = new THREE.Mesh(new THREE.SphereGeometry(0.13, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.55), leather);
+      crown.position.y = 1.24;
       g.add(crown);
-      const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.24, 0.03, 10), leather);
-      brim.position.y = 1.20;
+      const brim = new THREE.Mesh(new THREE.TorusGeometry(0.2, 0.03, 8, 20), leather);
+      brim.rotation.x = Math.PI / 2;
+      brim.position.y = 1.18;
       g.add(brim);
     } else if (type === "cap") {
-      const cap = new THREE.Mesh(new THREE.SphereGeometry(0.14, 8, 6, 0, Math.PI * 2, 0, Math.PI * 0.55), cloth);
+      const cap = new THREE.Mesh(new THREE.SphereGeometry(0.14, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.55), cloth);
       cap.position.y = 1.2;
       g.add(cap);
     } else if (type === "scarf") {
-      const sc = new THREE.Mesh(new THREE.SphereGeometry(0.14, 8, 6, 0, Math.PI * 2, 0, Math.PI * 0.6), cloth);
+      const sc = new THREE.Mesh(new THREE.SphereGeometry(0.14, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.62), cloth);
       sc.position.y = 1.18;
       g.add(sc);
-      const tail = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.28, 0.04), cloth);
+      const tail = new THREE.Mesh(new THREE.CapsuleGeometry(0.035, 0.18, 4, 8), cloth);
       tail.position.set(0.12, 1.02, -0.02);
       g.add(tail);
     } else if (type === "hood") {
-      const hood = new THREE.Mesh(new THREE.SphereGeometry(0.15, 8, 6, 0, Math.PI * 2, 0, Math.PI * 0.55), leather);
-      hood.position.set(0, 1.24, -0.04);
+      const hood = new THREE.Mesh(new THREE.SphereGeometry(0.16, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.62), leather);
+      hood.position.set(0, 1.22, -0.03);
       g.add(hood);
     } else if (type === "beret") {
-      const b = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.14, 0.07, 10), cloth);
+      const b = new THREE.Mesh(new THREE.SphereGeometry(0.15, 14, 10), cloth);
+      b.scale.set(1.15, 0.35, 1.15);
       b.position.set(0.02, 1.26, 0);
-      b.rotation.z = 0.2;
+      b.rotation.z = 0.18;
       g.add(b);
     } else if (type === "helm") {
-      const helm = new THREE.Mesh(new THREE.SphereGeometry(0.14, 8, 6), this._col(0x6a6a70, null, 0.35));
+      const helm = new THREE.Mesh(new THREE.SphereGeometry(0.14, 14, 10), this._col(0x8a8a90, null, 0.32));
       helm.position.y = 1.2;
-      helm.scale.y = 0.75;
+      helm.scale.y = 0.78;
       g.add(helm);
-      const nasal = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.12, 0.03), this._col(0x5a5a60, null, 0.35));
+      const nasal = new THREE.Mesh(new THREE.CapsuleGeometry(0.015, 0.08, 3, 6), this._col(0x6a6a70, null, 0.32));
       nasal.position.set(0, 1.12, 0.12);
       g.add(nasal);
     }
@@ -256,7 +278,7 @@
     sh.lineTo(-0.16, -0.32);
     sh.lineTo(-0.26, 0.12);
     sh.closePath();
-    const geo = new THREE.ExtrudeGeometry(sh, { depth: 0.05, bevelEnabled: false });
+    const geo = new THREE.ExtrudeGeometry(sh, { depth: 0.05, bevelEnabled: true, bevelThickness: 0.012, bevelSize: 0.01, bevelSegments: 2 });
     const m = new THREE.Mesh(geo, this._col(0x5a3030, this.T.canvas, 0.7));
     m.position.set(-0.28, 0.7, 0.12);
     m.rotation.y = 0.4;
@@ -297,86 +319,97 @@
   W._cow = function (s) {
     s = s || 1;
     const g = new THREE.Group();
-    const mat = this._col(0xb08a58, null, 0.85);
-    const body = new THREE.Mesh(new THREE.BoxGeometry(0.42 * s, 0.38 * s, 0.85 * s), mat);
+    const mat = this._col(0xc49a68, null, 0.72);
+    const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.2 * s, 0.42 * s, 5, 12), mat);
+    body.rotation.x = Math.PI / 2;
     body.position.y = 0.48 * s;
     g.add(body);
-    const spots = new THREE.Mesh(new THREE.BoxGeometry(0.2 * s, 0.2 * s, 0.22 * s), this._col(0xf0e6d4, null, 0.9));
-    spots.position.set(0.12 * s, 0.56 * s, 0.1 * s);
+    const spots = new THREE.Mesh(new THREE.SphereGeometry(0.12 * s, 10, 8), this._col(0xf4ece0, null, 0.88));
+    spots.position.set(0.1 * s, 0.58 * s, 0.08 * s);
     g.add(spots);
-    const head = new THREE.Mesh(new THREE.BoxGeometry(0.22 * s, 0.22 * s, 0.28 * s), mat);
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.14 * s, 12, 10), mat);
+    head.scale.set(0.9, 0.85, 1.15);
     head.position.set(0, 0.58 * s, 0.52 * s);
     g.add(head);
     for (const sx of [-0.1, 0.1]) {
-      const hn = new THREE.Mesh(new THREE.ConeGeometry(0.03 * s, 0.16 * s, 4), this._col(0xe8dcc8, null, 0.5));
-      hn.position.set(sx * s, 0.74 * s, 0.48 * s);
-      hn.rotation.z = sx > 0 ? -0.6 : 0.6;
+      const hn = new THREE.Mesh(new THREE.CapsuleGeometry(0.018 * s, 0.1 * s, 3, 6), this._col(0xefe4d0, null, 0.45));
+      hn.position.set(sx * s, 0.72 * s, 0.48 * s);
+      hn.rotation.z = sx > 0 ? -0.55 : 0.55;
       g.add(hn);
     }
-    for (const p of [[-0.12, 0.22, -0.28], [0.12, 0.22, -0.28], [-0.12, 0.22, 0.28], [0.12, 0.22, 0.28]]) {
-      const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.05 * s, 0.045 * s, 0.42 * s, 5), mat);
+    for (const p of [[-0.12, 0.22, -0.24], [0.12, 0.22, -0.24], [-0.12, 0.22, 0.24], [0.12, 0.22, 0.24]]) {
+      const leg = new THREE.Mesh(new THREE.CapsuleGeometry(0.045 * s, 0.28 * s, 3, 8), mat);
       leg.position.set(p[0] * s, p[1] * s, p[2] * s);
       g.add(leg);
     }
-    const sh = new THREE.Mesh(new THREE.CircleGeometry(0.4 * s, 8), this.mats.shadow);
+    const sh = new THREE.Mesh(new THREE.CircleGeometry(0.42 * s, 12), this.mats.shadow);
     sh.rotation.x = -Math.PI / 2; sh.position.y = 0.02; g.add(sh);
+    if (this._cast) this._cast(g);
     return g;
   };
 
   W._sheep = function () {
     const g = new THREE.Group();
-    const wool = this._col(0xf0ece4, this.T.canvas, 0.95);
-    const body = new THREE.Mesh(new THREE.SphereGeometry(0.22, 8, 6), wool);
+    const wool = this._col(0xf4f0e8, this.T.canvas, 0.95);
+    const body = new THREE.Mesh(new THREE.SphereGeometry(0.22, 14, 12), wool);
     body.position.y = 0.32; body.scale.set(1, 0.85, 1.3); g.add(body);
-    const head = new THREE.Mesh(new THREE.SphereGeometry(0.1, 6, 5), this._col(0x2a2420, null, 0.8));
+    const puff = new THREE.Mesh(new THREE.SphereGeometry(0.16, 12, 10), wool);
+    puff.position.set(0, 0.4, -0.08); g.add(puff);
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.1, 12, 10), this._col(0x3a322c, null, 0.75));
     head.position.set(0, 0.38, 0.28); g.add(head);
     for (const p of [[-0.08, 0.12, -0.12], [0.08, 0.12, -0.12], [-0.08, 0.12, 0.12], [0.08, 0.12, 0.12]]) {
-      const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.22, 4), this._col(0x2a2420, null, 0.8));
+      const leg = new THREE.Mesh(new THREE.CapsuleGeometry(0.022, 0.12, 3, 6), this._col(0x2a2420, null, 0.8));
       leg.position.set(p[0], p[1], p[2]); g.add(leg);
     }
+    if (this._cast) this._cast(g);
     return g;
   };
 
   W._pig = function () {
     const g = new THREE.Group();
-    const mat = this._col(0xd4a090, null, 0.7);
-    const body = new THREE.Mesh(new THREE.SphereGeometry(0.18, 7, 5), mat);
-    body.position.y = 0.22; body.scale.set(1, 0.75, 1.4); g.add(body);
-    const snout = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.06, 0.08, 6), mat);
-    snout.rotation.x = Math.PI / 2; snout.position.set(0, 0.22, 0.28); g.add(snout);
+    const mat = this._col(0xe0b0a0, null, 0.62);
+    const body = new THREE.Mesh(new THREE.SphereGeometry(0.18, 12, 10), mat);
+    body.position.y = 0.22; body.scale.set(1, 0.78, 1.45); g.add(body);
+    const snout = new THREE.Mesh(new THREE.SphereGeometry(0.06, 10, 8), mat);
+    snout.scale.set(1, 0.8, 1.1); snout.position.set(0, 0.22, 0.28); g.add(snout);
     for (const p of [[-0.07, 0.1, -0.1], [0.07, 0.1, -0.1], [-0.07, 0.1, 0.1], [0.07, 0.1, 0.1]]) {
-      const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.028, 0.18, 4), mat);
+      const leg = new THREE.Mesh(new THREE.CapsuleGeometry(0.025, 0.1, 3, 6), mat);
       leg.position.set(p[0], p[1], p[2]); g.add(leg);
     }
+    if (this._cast) this._cast(g);
     return g;
   };
 
   W._chicken = function () {
     const g = new THREE.Group();
-    const body = new THREE.Mesh(new THREE.SphereGeometry(0.08, 6, 5), this._col(0xf2eee6, null, 0.8));
+    const body = new THREE.Mesh(new THREE.SphereGeometry(0.08, 12, 10), this._col(0xf6f2ea, null, 0.75));
     body.position.y = 0.14; g.add(body);
-    const head = new THREE.Mesh(new THREE.SphereGeometry(0.045, 5, 4), this._col(0xf2eee6, null, 0.8));
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.045, 10, 8), this._col(0xf6f2ea, null, 0.75));
     head.position.set(0, 0.22, 0.06); g.add(head);
-    const comb = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.04, 0.03), this._col(0xc03028, null, 0.7));
+    const comb = new THREE.Mesh(new THREE.SphereGeometry(0.02, 8, 6), this._col(0xc03028, null, 0.65));
+    comb.scale.set(0.6, 1.4, 0.7);
     comb.position.set(0, 0.27, 0.06); g.add(comb);
-    const beak = new THREE.Mesh(new THREE.ConeGeometry(0.015, 0.04, 4), this._col(0xe0a030, null, 0.5));
-    beak.rotation.x = Math.PI / 2; beak.position.set(0, 0.21, 0.1); g.add(beak);
+    const beak = new THREE.Mesh(new THREE.SphereGeometry(0.018, 8, 6), this._col(0xe0a030, null, 0.45));
+    beak.scale.set(0.6, 0.5, 1.4); beak.position.set(0, 0.21, 0.1); g.add(beak);
     return g;
   };
 
   W._dog = function () {
     const g = new THREE.Group();
-    const mat = this._col(0x8a5a30, null, 0.8);
-    const body = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.12, 0.32), mat);
+    const mat = this._col(0xa06a38, null, 0.72);
+    const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.07, 0.18, 4, 10), mat);
+    body.rotation.x = Math.PI / 2;
     body.position.y = 0.2; g.add(body);
-    const head = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.1, 0.14), mat);
-    head.position.set(0, 0.24, 0.2); g.add(head);
-    const tail = new THREE.Mesh(new THREE.ConeGeometry(0.03, 0.16, 4), mat);
-    tail.position.set(0, 0.24, -0.2); tail.rotation.x = 2.2; g.add(tail);
-    for (const p of [[-0.05, 0.09, -0.1], [0.05, 0.09, -0.1], [-0.05, 0.09, 0.1], [0.05, 0.09, 0.1]]) {
-      const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.16, 4), mat);
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.07, 10, 8), mat);
+    head.scale.set(0.9, 0.85, 1.2);
+    head.position.set(0, 0.24, 0.18); g.add(head);
+    const tail = new THREE.Mesh(new THREE.CapsuleGeometry(0.02, 0.1, 3, 6), mat);
+    tail.position.set(0, 0.26, -0.18); tail.rotation.x = 0.9; g.add(tail);
+    for (const p of [[-0.05, 0.1, -0.08], [0.05, 0.1, -0.08], [-0.05, 0.1, 0.08], [0.05, 0.1, 0.08]]) {
+      const leg = new THREE.Mesh(new THREE.CapsuleGeometry(0.018, 0.08, 3, 6), mat);
       leg.position.set(p[0], p[1], p[2]); g.add(leg);
     }
+    if (this._cast) this._cast(g);
     return g;
   };
 

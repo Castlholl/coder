@@ -43,16 +43,38 @@ function grain(ctx, w, h, amt, rng) {
   ctx.putImageData(img, 0, 0);
 }
 
+function bumpFrom(c) {
+  const b = document.createElement("canvas");
+  b.width = c.width; b.height = c.height;
+  const ctx = b.getContext("2d");
+  ctx.drawImage(c, 0, 0);
+  const img = ctx.getImageData(0, 0, b.width, b.height);
+  const d = img.data;
+  for (let i = 0; i < d.length; i += 4) {
+    const l = d[i] * 0.3 + d[i + 1] * 0.59 + d[i + 2] * 0.11;
+    const v = Math.min(255, Math.max(0, (l - 128) * 1.85 + 128));
+    d[i] = d[i + 1] = d[i + 2] = v;
+  }
+  ctx.putImageData(img, 0, 0);
+  const tex = new THREE.CanvasTexture(b);
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.anisotropy = 8;
+  tex.needsUpdate = true;
+  return tex;
+}
+
 function make(w, h, paint, repeat) {
   const c = document.createElement("canvas");
   c.width = w; c.height = h;
   paint(c.getContext("2d"), w, h);
   const tex = new THREE.CanvasTexture(c);
   tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
-  tex.anisotropy = 8;
+  tex.anisotropy = 16;
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.needsUpdate = true;
   if (repeat) tex.repeat.set(repeat[0], repeat[1]);
+  tex.userData.bump = bumpFrom(c);
+  if (repeat) tex.userData.bump.repeat.set(repeat[0], repeat[1]);
   return tex;
 }
 
