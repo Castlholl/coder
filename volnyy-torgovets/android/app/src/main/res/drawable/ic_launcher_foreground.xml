@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Gold medallion -->
+    <path
+        android:fillColor="#C9A24A"
+        android:pathData="M54,16 A38,38 0 1,1 53.9,16 Z" />
+    <path
+        android:fillColor="#3D5A38"
+        android:pathData="M54,20 A34,34 0 1,1 53.9,20 Z" />
+    <!-- Wagon wheel -->
+    <path
+        android:fillColor="#E8D8BC"
+        android:pathData="M54,54 m-22,0 a22,22 0 1,1 44,0 a22,22 0 1,1 -44,0" />
+    <path
+        android:fillColor="#3D5A38"
+        android:pathData="M54,54 m-16,0 a16,16 0 1,1 32,0 a16,16 0 1,1 -32,0" />
+    <path
+        android:fillColor="#C9A24A"
+        android:pathData="M54,54 m-5,0 a5,5 0 1,1 10,0 a5,5 0 1,1 -10,0" />
+    <!-- Spokes -->
+    <path
+        android:fillColor="#EAD8B8"
+        android:pathData="M52.2,38 h3.6 v32 h-3.6 z" />
+    <path
+        android:fillColor="#EAD8B8"
+        android:pathData="M38,52.2 h32 v3.6 h-32 z" />
+    <path
+        android:fillColor="#EAD8B8"
+        android:pathData="M43.2,41.2 l2.6,-2.6 17.6,17.6 -2.6,2.6 z" />
+    <path
+        android:fillColor="#EAD8B8"
+        android:pathData="M62.2,41.2 l2.6,2.6 -17.6,17.6 -2.6,-2.6 z" />
+    <!-- Balance scales above the hub -->
+    <path
+        android:fillColor="#C9A24A"
+        android:pathData="M53,28 h2 v10 h-2 z" />
+    <path
+        android:fillColor="#C9A24A"
+        android:pathData="M36,30 h36 v2 h-36 z" />
+    <path
+        android:fillColor="#E8D8BC"
+        android:pathData="M38,32 l-6,8 h12 z" />
+    <path
+        android:fillColor="#E8D8BC"
+        android:pathData="M70,32 l-6,8 h12 z" />
+</vector>

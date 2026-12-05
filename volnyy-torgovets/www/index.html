@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <title>Вольный торговец</title>
+  <link rel="stylesheet" href="css/game.css" />
+</head>
+<body>
+  <div id="load">ВОЛЬНЫЙ ТОРГОВЕЦ<div class="load-sub" id="load-sub">Открываем край…</div></div>
+  <canvas id="c"></canvas>
+  <div id="hud">
+    <div id="title">
+      <h1>ВОЛЬНЫЙ ТОРГОВЕЦ</h1>
+      <p>Позднесредневековый край. Одна подержанная телега, пара лошадей и деньги на первую закупку. Ты сам решаешь, чем торговать и куда ехать — и знаешь цену дороге, потому что сам по ней ездил.</p>
+      <button class="start" id="btn-new">Начать утро в Хлебном Яру</button>
+      <button class="start" id="btn-cont" style="margin-top:10px;background:#ead8b8;display:none">Продолжить путь</button>
+      <button class="start" id="btn-skip-title" style="margin-top:10px;background:transparent;color:#ead8b8;border:1px solid #c9a24a">Пропустить обучение</button>
+      <p id="boot-note" class="load-sub" style="margin-top:18px">Собираем край…</p>
+    </div>
+    <div class="topbar">
+      <div class="pill brand">Ярская дуга</div>
+      <div class="pill" id="status-pill"><b id="gold">0</b> монет · <span id="clock"></span> · день <span id="day">1</span> · <span id="weather">ясно</span></div>
+      <div class="pill" id="place-pill">Хлебный Яр</div>
+    </div>
+    <div class="left-pad" id="stick-area">
+      <div class="stick-base"></div>
+      <div class="stick-knob" id="stick-knob"></div>
+    </div>
+    <div class="right-col">
+      <button class="act" id="btn-stop">Стоп</button>
+      <button class="act" id="btn-auto">До точки</button>
+      <button class="act" id="btn-trade">Торговля</button>
+      <button class="act" id="btn-map">Карта</button>
+      <button class="act" id="btn-cargo">Груз</button>
+      <button class="act" id="btn-book">Книга</button>
+    </div>
+    <div class="bottombar" id="cargo-bar"></div>
+    <div id="tut">
+      <h3 id="tut-title"></h3>
+      <p id="tut-body" class="note"></p>
+      <button class="btn" id="tut-next">Дальше</button>
+      <button class="btn ghost" id="tut-skip">Пропустить обучение</button>
+    </div>
+    <div id="toast"></div>
+    <div id="combat-orders">
+      <button data-order="cover">Прикрыть возницу</button>
+      <button data-order="hold">Удерживать</button>
+      <button data-order="retreat">Сопровождать отход</button>
+      <button data-order="slow">Замедлить время</button>
+    </div>
+    <div class="panel" id="panel-trade"></div>
+    <div class="panel" id="panel-map"></div>
+    <div class="panel" id="panel-cargo"></div>
+    <div class="panel" id="panel-book"></div>
+    <div class="panel" id="panel-talk"></div>
+    <div class="panel" id="panel-hire"></div>
+    <div class="panel" id="panel-prop"></div>
+    <div class="panel" id="panel-combat"></div>
+  </div>
+  <script>
+    (function () {
+      window.VT = window.VT || {};
+      function say(m) {
+        var a = document.getElementById("load-sub");
+        var b = document.getElementById("boot-note");
+        if (a) a.textContent = m;
+        if (b) b.textContent = m;
+      }
+      function fail(m) {
+        say(m);
+        var load = document.getElementById("load");
+        if (load) {
+          load.style.display = "flex";
+          load.innerHTML = "<div>Не удалось открыть край</div><div class=\"load-sub\">" + m + "</div>";
+        }
+        try { if (window.VTAndroid && VTAndroid.fail) VTAndroid.fail(String(m)); } catch (e) {}
+      }
+      function showTitleNow() {
+        var load = document.getElementById("load");
+        if (load) load.style.display = "none";
+        try { if (window.VTAndroid && VTAndroid.ready) VTAndroid.ready(); } catch (e) {}
+      }
+      window.onerror = function (msg, src, line) {
+        fail(String(msg || "ошибка") + " @" + (src || "") + ":" + line);
+      };
+      showTitleNow();
+      var files = [
+        "vendor/three.min.js",
+        "js/data.js",
+        "js/textures.js",
+        "js/audio.js",
+        "js/sim.js",
+        "js/world3d.js",
+        "js/figures.js",
+        "js/game.js",
+        "js/ui.js"
+      ];
+      function next(i) {
+        if (i >= files.length) {
+          say("Край готов. Можно выезжать.");
+          try {
+            if (window.VT && VT.UI && VT.UI.bind) VT.UI.bind();
+            if (window.VT && VT.Game && VT.Game.bootEngine) VT.Game.bootEngine();
+          } catch (e) {
+            fail(e && e.message ? e.message : String(e));
+          }
+          return;
+        }
+        say("Читаем " + files[i].replace(/^.*\//, "") + "…");
+        var s = document.createElement("script");
+        s.src = files[i];
+        s.onload = function () { next(i + 1); };
+        s.onerror = function () { fail("Не читается файл: " + files[i]); };
+        document.body.appendChild(s);
+      }
+      next(0);
+    })();
+  </script>
+</body>
+</html>
