@@ -12,7 +12,7 @@ window.VT = window.VT || {};
     stick: { x: 0, y: 0, active: false },
     world: null,
     renderer: null,
-    meshes: { lead: null, trail: [], npcs: [], traders: [], people: [], combat: [], broken: [], signs: [] },
+    meshes: { lead: null, trail: [], npcs: [], traders: [], people: [], combat: [], broken: [], signs: [], escorts: [], prisoners: [] },
     running: false,
     lastT: 0,
     destPath: null,
@@ -179,7 +179,9 @@ window.VT = window.VT || {};
     for (const w of m.trail) if (w.parent) w.parent.remove(w);
     for (const w of m.npcs) if (w.mesh && w.mesh.parent) w.mesh.parent.remove(w.mesh);
     for (const w of m.traders) if (w.mesh && w.mesh.parent) w.mesh.parent.remove(w.mesh);
-    m.trail = []; m.npcs = []; m.traders = [];
+    for (const w of (m.escorts || [])) if (w.parent) w.parent.remove(w);
+    for (const w of (m.prisoners || [])) if (w.parent) w.parent.remove(w);
+    m.trail = []; m.npcs = []; m.traders = []; m.escorts = []; m.prisoners = [];
     m.lead = W.spawnWagon(true);
     W.setCargoVisual(m.lead, Game.S.cargo);
     placeWagon(m.lead, Game.S.x, Game.S.z, Game.S.heading);
@@ -1073,14 +1075,14 @@ window.VT = window.VT || {};
     Game.meshes.combat.forEach((m) => m.parent && m.parent.remove(m));
     Game.meshes.combat = [];
     S.playerFight = { x: S.x + 0.8, z: S.z + 0.4, hp: S.hp };
-    const pc = W.makePerson(0x6a3a22);
+    const pc = W.makePerson("hero");
     pc.position.set(S.playerFight.x, height(S.x, S.z), S.playerFight.z);
     W.dyn.add(pc);
     Game.meshes.combat.push(pc);
     S._pmesh = pc;
     S.guards.forEach((g, i) => {
-      const col = g.role === "shield" ? 0x4a5560 : g.role === "horse" ? 0x8a5a28 : 0x3d5a38;
-      const m = W.makePerson(col);
+      const kind = g.role === "shield" ? "shield" : g.role === "horse" ? "rider" : "scout";
+      const m = g.role === "horse" ? W.makeMounted("rider") : W.makePerson(kind);
       g.x = S.x - 0.6 * i; g.z = S.z - 1.2; g.hp = g.hp || 16;
       m.position.set(g.x, height(g.x, g.z), g.z);
       W.dyn.add(m);
@@ -1088,8 +1090,8 @@ window.VT = window.VT || {};
       Game.meshes.combat.push(m);
     });
     for (let i = 0; i < nBand; i++) {
-      const bx = node.x + (i - nBand / 2) * 1.1, bz = node.z + 2.2;
-      const m = W.makePerson(0x3a2820);
+      const bx = node.x + (i - nBand / 2) * 1.15, bz = node.z + 2.2;
+      const m = W.makePerson("bandit", { seed: 11 + i });
       m.position.set(bx, height(bx, bz), bz);
       W.dyn.add(m);
       Game.meshes.combat.push(m);
@@ -1113,6 +1115,7 @@ window.VT = window.VT || {};
 
   function updateCombat(dt) {
     const S = Game.S;
+    const W = Game.world;
     const C = S.combat;
     if (!C) return;
     const tdt = dt * (S.slowMo || 1);
@@ -1124,6 +1127,7 @@ window.VT = window.VT || {};
     }
     if (S._pmesh) {
       S._pmesh.position.set(pf.x, height(pf.x, pf.z), pf.z);
+      if (W.animatePerson) W.animatePerson(S._pmesh, C.t * 4, Game.stick.active);
     }
     const order = C.order || "hold";
     S.guards.forEach((g, i) => {
@@ -1133,7 +1137,11 @@ window.VT = window.VT || {};
       else if (order === "retreat") { tx = S.x - Math.sin(S.heading) * 3; tz = S.z - Math.cos(S.heading) * 3; }
       g.x += (tx - g.x) * 2.2 * tdt;
       g.z += (tz - g.z) * 2.2 * tdt;
-      if (g._mesh) g._mesh.position.set(g.x, height(g.x, g.z), g.z);
+      if (g._mesh) {
+        g._mesh.position.set(g.x, height(g.x, g.z), g.z);
+        g._mesh.rotation.y = Math.atan2(tx - g.x, tz - g.z);
+        if (W.animatePerson && !g._mesh.userData.mounted) W.animatePerson(g._mesh, C.t * 4, true);
+      }
     });
     if (order === "retreat") {
       S.x -= Math.sin(S.heading) * 0.7 * tdt;
@@ -1154,7 +1162,11 @@ window.VT = window.VT || {};
       const d = Math.hypot(dx, dz) || 1;
       bd.x += (dx / d) * 1.6 * tdt;
       bd.z += (dz / d) * 1.6 * tdt;
-      if (bd.mesh) bd.mesh.position.set(bd.x, height(bd.x, bd.z), bd.z);
+      if (bd.mesh) {
+        bd.mesh.position.set(bd.x, height(bd.x, bd.z), bd.z);
+        bd.mesh.rotation.y = Math.atan2(dx, dz);
+        if (W.animatePerson) W.animatePerson(bd.mesh, C.t * 5 + bd.x, true);
+      }
       const hitP = Math.hypot(bd.x - pf.x, bd.z - pf.z);
       if (hitP < 0.7) {
         pf.hp -= 6 * tdt;
@@ -1442,6 +1454,8 @@ window.VT = window.VT || {};
     const S = Game.S;
     const W = Game.world;
     if (!W) return;
+    if (W.tickLife) W.tickLife(dt);
+    if (S) syncEscorts(dt);
     if (S && !S.paused && (S.time != null) && document.getElementById("title") && document.getElementById("title").style.display === "none") {
       const worldDt = dt;
       VT.Sim.tick(S, worldDt);
@@ -1462,7 +1476,7 @@ window.VT = window.VT || {};
     if (S) {
       W.updateTime(S);
       W.follow(S.x, S.z, dt);
-      try { W.hideRoofsNear(S.x, S.z); } catch (e) {}
+      try { W.hideRoofsNear(W.camTarget.x, W.camTarget.z); } catch (e) {}
       const kind = S ? roadKindAt(S) : "tract";
       const spd = Game.stick.active || (S && S.autopilot) ? 0.6 : 0;
       const info = S ? Game.nearInfo() : {};
@@ -1474,10 +1488,12 @@ window.VT = window.VT || {};
   Game.bootEngine = function () {
     const canvas = document.getElementById("c");
     const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.75));
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     renderer.setSize(innerWidth, innerHeight);
     renderer.outputColorSpace = THREE.SRGBColorSpace;
-    renderer.setClearColor(0x7aa0a8, 1);
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.28;
+    renderer.setClearColor(0x8eb4c4, 1);
     Game.renderer = renderer;
     Game.world = VT.World3D.init(renderer);
     window.addEventListener("resize", () => Game.world.resize());
@@ -1491,6 +1507,121 @@ window.VT = window.VT || {};
     }
     requestAnimationFrame(loop);
     Game.running = true;
+  };
+
+  function syncEscorts(dt) {
+    const S = Game.S, W = Game.world;
+    if (!S || !W || !W.makePerson) return;
+    const m = Game.meshes;
+    m.escorts = m.escorts || [];
+    m.prisoners = m.prisoners || [];
+    const hide = !!S.combat;
+    while (m.escorts.length < S.guards.length) {
+      const g = S.guards[m.escorts.length];
+      const mesh = g.role === "horse" ? W.makeMounted("rider") : W.makePerson(g.role === "shield" ? "shield" : "scout");
+      W.dyn.add(mesh);
+      m.escorts.push(mesh);
+    }
+    while (m.escorts.length > S.guards.length) {
+      const extra = m.escorts.pop();
+      if (extra && extra.parent) extra.parent.remove(extra);
+    }
+    const moving = !!(Game.stick.active || S.autopilot);
+    const hx = Math.sin(S.heading), hz = Math.cos(S.heading);
+    S.guards.forEach((g, i) => {
+      const mesh = m.escorts[i];
+      if (!mesh) return;
+      mesh.visible = !hide;
+      const side = (i % 2 === 0) ? -1.55 : 1.55;
+      const back = 0.15 - i * 0.55;
+      const px = S.x + hx * back + hz * side;
+      const pz = S.z + hz * back - hx * side;
+      mesh.position.set(px, height(px, pz), pz);
+      mesh.rotation.y = S.heading;
+      if (g.role !== "horse" && W.animatePerson) W.animatePerson(mesh, (S.time || 0) * 0.25 + i, moving);
+    });
+    const pris = S.prisoners || [];
+    while (m.prisoners.length < pris.length) {
+      const mesh = W.makePerson("slave", { seed: 800 + m.prisoners.length });
+      W.dyn.add(mesh);
+      m.prisoners.push(mesh);
+    }
+    while (m.prisoners.length > pris.length) {
+      const extra = m.prisoners.pop();
+      if (extra && extra.parent) extra.parent.remove(extra);
+    }
+    pris.forEach((p, i) => {
+      const mesh = m.prisoners[i];
+      if (!mesh) return;
+      const back = -2.15 - i * 0.85;
+      const px = S.x + hx * back;
+      const pz = S.z + hz * back;
+      mesh.position.set(px, height(px, pz), pz);
+      mesh.rotation.y = S.heading;
+      mesh.visible = !hide;
+      if (W.animatePerson) W.animatePerson(mesh, (S.time || 0) * 0.25 + i, moving);
+    });
+  }
+
+  Game.debug = {
+    teleport(x, z, h) {
+      const S = Game.S, W = Game.world;
+      if (!S) return;
+      S.x = x; S.z = z; S.heading = h == null ? S.heading : h;
+      S.autopilot = false;
+      if (Game.meshes.lead) placeWagon(Game.meshes.lead, x, z, S.heading);
+      if (W.snapCam) W.snapCam(x, z);
+      return Game.nearInfo && Game.nearInfo();
+    },
+    view(mode) {
+      const S = Game.S, W = Game.world;
+      if (W.setView) W.setView(mode, S.x, S.z);
+    },
+    hireRoster() {
+      const S = Game.S;
+      S.gold += 500;
+      ["scout1", "shield1", "horse1"].forEach((id) => {
+        if (!S.guards.some((g) => g.id === id)) Game.hireGuard(id, "retain");
+      });
+    },
+    prisoners(n) {
+      const S = Game.S;
+      n = n || 3;
+      for (let i = 0; i < n; i++) S.prisoners.push({ id: "shot" + S.time + i, from: "west" });
+    },
+    trader() {
+      const S = Game.S;
+      S.gold += 200;
+      if (!S.traders.length) Game.hireTrader("t1");
+      const t = S.traders[0];
+      t.x = S.x + 3.6; t.z = S.z + 1.2; t.heading = S.heading + 0.2;
+      t.cargo.salt = 8; t.cargo.grain = 4;
+      if (t.mesh) {
+        placeWagon(t.mesh, t.x, t.z, t.heading);
+        Game.world.setCargoVisual(t.mesh, t.cargo);
+      }
+    },
+    cargo() {
+      const S = Game.S;
+      S.cargo.grain = 10; S.cargo.salt = 5; S.cargo.timber = 4; S.cargo.cloth = 3;
+      if (Game.meshes.lead) Game.world.setCargoVisual(Game.meshes.lead, S.cargo);
+    },
+    combat(key) {
+      key = key || "west";
+      const node = Object.values(VT.NODES).find((n) => n.bandits === key) || VT.NODES.camp_west;
+      Game.debug.teleport(node.x - 2.4, node.z - 2.8, 0.2);
+      startCombat(key, node);
+    },
+    standHero() {
+      const S = Game.S, W = Game.world;
+      if (Game._heroStand && Game._heroStand.parent) Game._heroStand.parent.remove(Game._heroStand);
+      const p = W.makePerson("hero");
+      p.position.set(S.x + 0.9, height(S.x, S.z), S.z + 0.35);
+      p.rotation.y = S.heading + 0.4;
+      W.dyn.add(p);
+      Game._heroStand = p;
+      return true;
+    }
   };
 
   VT.Game = Game;
