@@ -1,6 +1,20 @@
 <?xml version="1.0" encoding="utf-8"?>
-<WebView xmlns:android="http://schemas.android.com/apk/res/android"
-    android:id="@+id/web"
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/root"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:keepScreenOn="true" />
+    android:background="#1A1410"
+    android:keepScreenOn="true">
+
+    <TextView
+        android:id="@+id/splash"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="#1A1410"
+        android:gravity="center"
+        android:padding="36dp"
+        android:text="ВОЛЬНЫЙ ТОРГОВЕЦ\n\nОткрываем край…"
+        android:textAlignment="center"
+        android:textColor="#E8D8BC"
+        android:textSize="22sp" />
+</FrameLayout>

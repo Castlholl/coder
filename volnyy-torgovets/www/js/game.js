@@ -256,6 +256,11 @@ window.VT = window.VT || {};
   }
 
   Game.newGame = function (skipTutorial) {
+    if (!Game.world) {
+      Game._pendingStart = skipTutorial ? "skip" : "new";
+      if (Game.bootEngine) Game.bootEngine();
+      return;
+    }
     Game.S = defaultState();
     const S = Game.S;
     S.tutorial.done = !!skipTutorial;
@@ -1488,16 +1493,24 @@ window.VT = window.VT || {};
   function setLoadText(msg) {
     const el = document.getElementById("load-sub");
     if (el) el.textContent = msg;
+    const note = document.getElementById("boot-note");
+    if (note) note.textContent = msg;
   }
   function bootFail(err) {
     console.error(err);
-    const load = document.getElementById("load");
-    if (!load) return;
     const msg = err && err.message ? err.message : String(err);
-    load.style.display = "flex";
-    load.style.flexDirection = "column";
-    load.innerHTML = "<div>Не удалось открыть край</div><div class=\"load-sub\">" +
-      String(msg).replace(/[<>]/g, "") + "</div>";
+    const clean = String(msg).replace(/[<>]/g, "");
+    const load = document.getElementById("load");
+    if (load) {
+      load.style.display = "flex";
+      load.style.flexDirection = "column";
+      load.innerHTML = "<div>Не удалось открыть край</div><div class=\"load-sub\">" + clean + "</div>";
+    } else if (VT.UI && VT.UI.toast) {
+      VT.UI.toast("Не удалось собрать край: " + clean);
+    }
+    const note = document.getElementById("boot-note");
+    if (note) note.textContent = "Не удалось собрать край: " + clean;
+    try { if (window.VTAndroid && VTAndroid.fail) VTAndroid.fail(clean); } catch (e) {}
   }
 
   Game.bootEngine = function () {
@@ -1551,8 +1564,12 @@ window.VT = window.VT || {};
               VT.UI.bind();
               VT.UI.hideLoad();
             }
+            const note = document.getElementById("boot-note");
+            if (note) note.textContent = "";
             requestAnimationFrame(loop);
             Game.running = true;
+            Game.engineReady = true;
+            if (typeof Game._flushStart === "function") Game._flushStart();
             return;
           }
           setLoadText(steps[i][0]);
@@ -1685,8 +1702,19 @@ window.VT = window.VT || {};
     }
   };
 
+  Game._flushStart = function () {
+    const p = Game._pendingStart;
+    Game._pendingStart = null;
+    if (!p) return;
+    if (p === "cont") Game.continueGame();
+    else Game.newGame(p === "skip");
+    if (VT.UI) {
+      if (p === "skip" || p === "cont") VT.UI.hideTutorial && VT.UI.hideTutorial();
+      else if (p === "new" && VT.UI.showTutorial) VT.UI.showTutorial(0);
+      VT.UI.hideTitle && VT.UI.hideTitle();
+      VT.UI.refresh && VT.UI.refresh();
+    }
+  };
+
   VT.Game = Game;
-  window.addEventListener("load", function () {
-    setTimeout(function () { Game.bootEngine(); }, 30);
-  });
 })();

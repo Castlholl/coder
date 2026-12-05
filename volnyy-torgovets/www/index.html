@@ -16,8 +16,9 @@
       <h1>ВОЛЬНЫЙ ТОРГОВЕЦ</h1>
       <p>Позднесредневековый край. Одна подержанная телега, пара лошадей и деньги на первую закупку. Ты сам решаешь, чем торговать и куда ехать — и знаешь цену дороге, потому что сам по ней ездил.</p>
       <button class="start" id="btn-new">Начать утро в Хлебном Яру</button>
-      <button class="start" id="btn-cont" style="margin-top:10px;background:#ead8b8">Продолжить путь</button>
+      <button class="start" id="btn-cont" style="margin-top:10px;background:#ead8b8;display:none">Продолжить путь</button>
       <button class="start" id="btn-skip-title" style="margin-top:10px;background:transparent;color:#ead8b8;border:1px solid #c9a24a">Пропустить обучение</button>
+      <p id="boot-note" class="load-sub" style="margin-top:18px">Собираем край…</p>
     </div>
     <div class="topbar">
       <div class="pill brand">Ярская дуга</div>
@@ -59,14 +60,64 @@
     <div class="panel" id="panel-prop"></div>
     <div class="panel" id="panel-combat"></div>
   </div>
-  <script src="vendor/three.min.js"></script>
-  <script src="js/data.js"></script>
-  <script src="js/textures.js"></script>
-  <script src="js/audio.js"></script>
-  <script src="js/sim.js"></script>
-  <script src="js/world3d.js"></script>
-  <script src="js/figures.js"></script>
-  <script src="js/game.js"></script>
-  <script src="js/ui.js"></script>
+  <script>
+    (function () {
+      window.VT = window.VT || {};
+      function say(m) {
+        var a = document.getElementById("load-sub");
+        var b = document.getElementById("boot-note");
+        if (a) a.textContent = m;
+        if (b) b.textContent = m;
+      }
+      function fail(m) {
+        say(m);
+        var load = document.getElementById("load");
+        if (load) {
+          load.style.display = "flex";
+          load.innerHTML = "<div>Не удалось открыть край</div><div class=\"load-sub\">" + m + "</div>";
+        }
+        try { if (window.VTAndroid && VTAndroid.fail) VTAndroid.fail(String(m)); } catch (e) {}
+      }
+      function showTitleNow() {
+        var load = document.getElementById("load");
+        if (load) load.style.display = "none";
+        try { if (window.VTAndroid && VTAndroid.ready) VTAndroid.ready(); } catch (e) {}
+      }
+      window.onerror = function (msg, src, line) {
+        fail(String(msg || "ошибка") + " @" + (src || "") + ":" + line);
+      };
+      showTitleNow();
+      var files = [
+        "vendor/three.min.js",
+        "js/data.js",
+        "js/textures.js",
+        "js/audio.js",
+        "js/sim.js",
+        "js/world3d.js",
+        "js/figures.js",
+        "js/game.js",
+        "js/ui.js"
+      ];
+      function next(i) {
+        if (i >= files.length) {
+          say("Край готов. Можно выезжать.");
+          try {
+            if (window.VT && VT.UI && VT.UI.bind) VT.UI.bind();
+            if (window.VT && VT.Game && VT.Game.bootEngine) VT.Game.bootEngine();
+          } catch (e) {
+            fail(e && e.message ? e.message : String(e));
+          }
+          return;
+        }
+        say("Читаем " + files[i].replace(/^.*\//, "") + "…");
+        var s = document.createElement("script");
+        s.src = files[i];
+        s.onload = function () { next(i + 1); };
+        s.onerror = function () { fail("Не читается файл: " + files[i]); };
+        document.body.appendChild(s);
+      }
+      next(0);
+    })();
+  </script>
 </body>
 </html>

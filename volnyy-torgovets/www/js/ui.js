@@ -333,9 +333,17 @@ window.VT = window.VT || {};
     const ok = !!call("hasSave");
     btn.style.display = ok ? "" : "none";
   }
+  function engineReady() {
+    return !!(window.VT && VT.Game && VT.Game.engineReady && VT.Game.world);
+  }
   function startNew(skip) {
     resumeAudio();
     clickSound();
+    if (!engineReady()) {
+      if (VT.Game) VT.Game._pendingStart = skip ? "skip" : "new";
+      UI.toast("Ещё открываем край, подождите…");
+      return;
+    }
     UI.hideTitle();
     call("newGame", !!skip);
     if (skip) UI.hideTutorial();
@@ -349,6 +357,11 @@ window.VT = window.VT || {};
     if (!call("hasSave")) {
       UI.toast("Пока нет сохранённого пути. Начните утро в Хлебном Яру.");
       syncContinue();
+      return;
+    }
+    if (!engineReady()) {
+      if (VT.Game) VT.Game._pendingStart = "cont";
+      UI.toast("Ещё открываем край, подождите…");
       return;
     }
     UI.hideTitle();
